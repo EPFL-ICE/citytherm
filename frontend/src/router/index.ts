@@ -62,6 +62,11 @@ const router = createRouter({
       path: '/designer',
       name: 'Simulation chart designer',
       component: ChartDesignerView
+    },
+    {
+      path: '/workspace',
+      name: 'workspace',
+      component: () => import('@/views/workspace/WorkspaceView.vue')
     }
   ]
 })
