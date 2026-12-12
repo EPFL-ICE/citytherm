@@ -39,7 +39,7 @@ export function changeScenarioMode(
   if (selection.mode === mode) return selection
 
   const scenario =
-    selection.mode === 'multiple' ? selection.scenarios[0] ?? 'S3_3' : selection.scenario
+    selection.mode === 'multiple' ? (selection.scenarios[0] ?? 'S3_3') : selection.scenario
 
   switch (mode) {
     case 'single':
