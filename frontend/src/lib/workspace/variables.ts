@@ -56,12 +56,12 @@ function categoryRank(slug: VariableCategorySlug): number {
 }
 
 export class VariableCatalog {
-  private readonly variables: VariableCatalogData['variables']
+  private readonly variables: Map<VariableSlug, VariableAttributes>
 
   readonly categories: CatalogCategory[]
 
   constructor(data: VariableCatalogData) {
-    this.variables = data.variables
+    this.variables = new Map(Object.entries(data.variables))
 
     this.categories = Object.entries(data.categories)
       .sort(([a], [b]) => categoryRank(a) - categoryRank(b))
@@ -72,14 +72,8 @@ export class VariableCatalog {
       }))
   }
 
-  private getVariable(slug: VariableSlug): VariableAttributes | undefined {
-    return Object.prototype.hasOwnProperty.call(this.variables, slug)
-      ? this.variables[slug]
-      : undefined
-  }
-
   getLabel(slug: VariableSlug): string {
-    const variable = this.getVariable(slug)
+    const variable = this.variables.get(slug)
     if (!variable) return slug
 
     return variable.units ? `${variable.long_name} (${variable.units})` : variable.long_name
@@ -90,7 +84,7 @@ export class VariableCatalog {
     location: LocationSelection,
     point: TimeSeriesPoint | null
   ): boolean {
-    const variable = this.getVariable(slug)
+    const variable = this.variables.get(slug)
     if (!variable) return false
 
     if (location.mode === 'plane') {
@@ -110,7 +104,7 @@ export class VariableCatalog {
 
   getAvailableSlugs(location: LocationSelection, point: TimeSeriesPoint | null): Set<VariableSlug> {
     return new Set(
-      Object.keys(this.variables).filter((slug) => this.isAvailable(slug, location, point))
+      [...this.variables.keys()].filter((slug) => this.isAvailable(slug, location, point))
     )
   }
 }

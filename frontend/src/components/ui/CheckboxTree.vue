@@ -25,12 +25,12 @@ const opened = reactive<Record<string, boolean>>({
   ...props.initiallyOpen
 })
 
-function enabledSlugs(item: CheckboxTreeItem): string[] {
+function enabledChildrenSlugs(item: CheckboxTreeItem): string[] {
   return item.children.filter((child) => child.enabled).map((child) => child.slug)
 }
 
-function checkboxState(item: CheckboxTreeItem) {
-  const enabled = enabledSlugs(item)
+function parentCheckboxState(item: CheckboxTreeItem) {
+  const enabled = enabledChildrenSlugs(item)
   const checked = enabled.filter((slug) => selected.value.includes(slug))
 
   return {
@@ -41,7 +41,7 @@ function checkboxState(item: CheckboxTreeItem) {
 }
 
 function toggleGroup(item: CheckboxTreeItem, checked: boolean) {
-  const slugs = enabledSlugs(item)
+  const slugs = enabledChildrenSlugs(item)
 
   if (checked) {
     selected.value = [...new Set([...selected.value, ...slugs])]
@@ -65,7 +65,7 @@ function toggleGroup(item: CheckboxTreeItem, checked: boolean) {
       />
 
       <v-checkbox
-        v-bind="checkboxState(item)"
+        v-bind="parentCheckboxState(item)"
         density="compact"
         color="primary"
         hide-details
