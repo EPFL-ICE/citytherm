@@ -88,7 +88,6 @@ export class VariableCatalog {
     if (!variable) return false
 
     if (location.mode === 'plane') {
-      if (!location.plane) return false
       if (variable.group === 'surface_level') return false
       if (variable.group === 'building_data') return false
 

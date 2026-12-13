@@ -3,12 +3,11 @@ import QueryState from '@/components/ui/QueryState.vue'
 import type { PlotType } from '@/components/workspace/PlotTypeSelect.vue'
 import {
   getDepthProfilePoints,
-  getMainScenario,
   locationModeByPlotType,
   type TimeSeriesPoint,
   type TimeSeriesPointSlug
 } from '@/lib/workspace/locations'
-import type { ScenarioSelection } from '@/lib/workspace/scenarios'
+import { getMainScenario, type ScenarioSelection } from '@/lib/workspace/scenarios'
 import { useTimeSeriesPointsQuery } from '@/queries/workspace/useTimeSeriesPointsQuery'
 import { computed, watch } from 'vue'
 
@@ -21,16 +20,15 @@ const selectedPoint = defineModel<TimeSeriesPointSlug | null>({
   required: true
 })
 
-const scenario = computed(() => getMainScenario(props.scenarios))
+const mainScenario = computed(() => getMainScenario(props.scenarios))
 const locationMode = computed(() => locationModeByPlotType[props.plotType])
 const isDepthProfile = computed(() => locationMode.value === 'depthPoint')
 
-const pointsQuery = useTimeSeriesPointsQuery(scenario)
+const pointsQuery = useTimeSeriesPointsQuery(mainScenario)
+const timeSeriesPointsForMainScenario = computed(() => pointsQuery.data.value ?? [])
 
 const availablePoints = computed(() => {
-  const points = pointsQuery.data.value ?? []
-
-  return isDepthProfile.value ? getDepthProfilePoints(points) : points
+  return isDepthProfile.value ? getDepthProfilePoints(timeSeriesPointsForMainScenario.value) : timeSeriesPointsForMainScenario.value
 })
 
 watch(
@@ -63,7 +61,7 @@ function pointItemProps(point: TimeSeriesPoint) {
 </script>
 
 <template>
-  <div v-if="!scenario" class="text-body-2 text-medium-emphasis">Select a scenario first.</div>
+  <div v-if="!mainScenario" class="text-body-2 text-medium-emphasis">Select a scenario first.</div>
 
   <QueryState v-else :query="pointsQuery" error-message="Could not load time series points.">
     <template #ok>

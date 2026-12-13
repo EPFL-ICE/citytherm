@@ -100,8 +100,7 @@ describe('VariableCatalog', () => {
     )
   })
 
-  it('has no available variables without a plane or resolved point', () => {
-    expect(catalog.getAvailableSlugs({ mode: 'plane', plane: null }, null).size).toBe(0)
+  it('has no available variables while the selected point is unresolved', () => {
     expect(catalog.getAvailableSlugs({ mode: 'point', point: point.s }, null).size).toBe(0)
   })
 })

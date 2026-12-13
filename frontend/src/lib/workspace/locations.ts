@@ -1,6 +1,5 @@
 import type { PlotType } from '@/components/workspace/PlotTypeSelect.vue'
 import type { SimulationPlanePreset } from '@/lib/simulation/simulationResultPlanesUtils'
-import type { ScenarioSelection, ScenarioSlug } from './scenarios'
 
 export type LocationMode = 'plane' | 'point' | 'depthPoint'
 
@@ -16,7 +15,7 @@ export type TimeSeriesPointSlug = string
 export type LocationSelection =
   | {
       mode: 'plane'
-      plane: SimulationPlanePreset | null
+      plane: SimulationPlanePreset
     }
   | {
       mode: 'point' | 'depthPoint'
@@ -30,17 +29,6 @@ export interface TimeSeriesPoint {
   v: string[]
   d: string[]
   p: SimulationPlanePreset
-}
-
-export function getMainScenario(selection: ScenarioSelection): ScenarioSlug | null {
-  switch (selection.mode) {
-    case 'single':
-    case 'compareToReference':
-      return selection.scenario
-
-    case 'multiple':
-      return selection.scenarios[0] ?? null
-  }
 }
 
 export function getDepthProfilePoints(points: TimeSeriesPoint[]): TimeSeriesPoint[] {

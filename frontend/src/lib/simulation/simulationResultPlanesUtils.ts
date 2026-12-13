@@ -5,7 +5,7 @@ export interface SimulationPlane {
 }
 
 export interface SimulationPlaneOption {
-  slug: string
+  slug: SimulationPlanePreset
   name: string
   description: string
   plane: SimulationPlane

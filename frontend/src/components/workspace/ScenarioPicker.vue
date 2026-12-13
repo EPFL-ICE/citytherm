@@ -7,13 +7,19 @@ const selection = defineModel<ScenarioSelection>({ required: true })
 
 const scenariosQuery = useScenariosQuery()
 
-function scenarioTitle(scenario: Scenario): string {
-  return `${scenario.id} — ${scenario.name}`
+function itemPropsFor(field: 'scenario' | 'reference') {
+  const otherField = field === 'scenario' ? 'reference' : 'scenario'
+
+  return (scenario: Scenario) => ({
+    title: `${scenario.id} — ${scenario.name}`,
+    value: scenario.slug,
+    disabled:
+      selection.value.mode === 'compareToReference' && scenario.slug === selection.value[otherField]
+  })
 }
 
-function scenariosExcept(scenarios: Scenario[], slug: ScenarioSlug): Scenario[] {
-  return scenarios.filter((scenario) => scenario.slug !== slug)
-}
+const scenarioItemProps = itemPropsFor('scenario')
+const referenceItemProps = itemPropsFor('reference')
 
 function selectScenario(scenario: ScenarioSlug) {
   if (selection.value.mode !== 'multiple') {
@@ -40,8 +46,7 @@ function selectScenarios(scenarios: ScenarioSlug[]) {
           v-if="selection.mode === 'multiple'"
           label="Scenarios"
           :items="scenarios"
-          :item-title="scenarioTitle"
-          item-value="slug"
+          :item-props="scenarioItemProps"
           :model-value="selection.scenarios"
           multiple
           density="compact"
@@ -52,13 +57,8 @@ function selectScenarios(scenarios: ScenarioSlug[]) {
         <template v-else>
           <v-select
             label="Scenario"
-            :items="
-              selection.mode === 'compareToReference'
-                ? scenariosExcept(scenarios, selection.reference)
-                : scenarios
-            "
-            :item-title="scenarioTitle"
-            item-value="slug"
+            :items="scenarios"
+            :item-props="scenarioItemProps"
             :model-value="selection.scenario"
             density="compact"
             hide-details
@@ -68,9 +68,8 @@ function selectScenarios(scenarios: ScenarioSlug[]) {
           <v-select
             v-if="selection.mode === 'compareToReference'"
             label="Reference"
-            :items="scenariosExcept(scenarios, selection.scenario)"
-            :item-title="scenarioTitle"
-            item-value="slug"
+            :items="scenarios"
+            :item-props="referenceItemProps"
             :model-value="selection.reference"
             density="compact"
             hide-details

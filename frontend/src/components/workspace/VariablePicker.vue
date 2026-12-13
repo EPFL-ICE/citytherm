@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import CheckboxTree, { type CheckboxTreeItem } from '@/components/ui/CheckboxTree.vue'
 import QueryState from '@/components/ui/QueryState.vue'
-import { getMainScenario, type LocationSelection } from '@/lib/workspace/locations'
-import type { ScenarioSelection } from '@/lib/workspace/scenarios'
+import type { LocationSelection } from '@/lib/workspace/locations'
+import { getMainScenario, type ScenarioSelection } from '@/lib/workspace/scenarios'
 import type { VariableSlug } from '@/lib/workspace/variables'
 import { useTimeSeriesPointsQuery } from '@/queries/workspace/useTimeSeriesPointsQuery'
 import { useVariablesQuery } from '@/queries/workspace/useVariablesQuery'
@@ -16,9 +16,9 @@ const props = defineProps<{
 const selectedVariables = defineModel<VariableSlug[]>({ required: true })
 
 const variablesQuery = useVariablesQuery()
-const scenario = computed(() => getMainScenario(props.scenarios))
+const mainScenario = computed(() => getMainScenario(props.scenarios))
 const pointsQuery = useTimeSeriesPointsQuery(() =>
-  props.location.mode === 'plane' ? null : scenario.value
+  props.location.mode === 'plane' ? null : mainScenario.value
 )
 
 const selectedPoint = computed(() => {
@@ -53,7 +53,7 @@ const items = computed<CheckboxTreeItem[]>(() => {
 // Let the location picker set its default before validating a cached catalog.
 watchPostEffect(() => {
   if (variablesQuery.status.value !== 'success') return
-  if (props.location.mode !== 'plane' && scenario.value && pointsQuery.status.value !== 'success') {
+  if (props.location.mode !== 'plane' && mainScenario.value && pointsQuery.status.value !== 'success') {
     return
   }
 

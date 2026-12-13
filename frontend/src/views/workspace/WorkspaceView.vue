@@ -12,7 +12,7 @@ import {
   type TimeSeriesPointSlug
 } from '@/lib/workspace/locations'
 import {
-  changeScenarioMode,
+  changeScenarioSelectionMode,
   scenarioModeByPlotType,
   type ScenarioSelection
 } from '@/lib/workspace/scenarios'
@@ -34,14 +34,14 @@ const scenarioSelection = ref<ScenarioSelection>({
 })
 
 watch(scenarioMode, (mode) => {
-  scenarioSelection.value = changeScenarioMode(scenarioSelection.value, mode)
+  scenarioSelection.value = changeScenarioSelectionMode(scenarioSelection.value, mode)
 })
 
 // Location
 
 const locationMode = computed(() => locationModeByPlotType[plotType.value])
 
-const selectedPlane = ref<SimulationPlanePreset | null>(null)
+const selectedPlane = ref<SimulationPlanePreset>('horizontal_human_height')
 const selectedPoint = ref<TimeSeriesPointSlug | null>(null)
 
 const locationSelection = computed<LocationSelection>(() => {
@@ -84,7 +84,6 @@ const selectedVariables = ref<VariableSlug[]>(['T', 'PET'])
         <PlanePicker
           v-if="locationMode === 'plane'"
           v-model="selectedPlane"
-          :plot-type="plotType"
           :scenarios="scenarioSelection"
         />
 

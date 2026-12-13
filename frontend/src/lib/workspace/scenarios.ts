@@ -8,14 +8,14 @@ export interface Scenario {
   name: string
 }
 
-export type ScenarioMode = 'single' | 'compareToReference' | 'multiple'
+export type ScenarioSelectionMode = 'single' | 'compareToReference' | 'multiple'
 
 export const scenarioModeByPlotType = {
   map: 'multiple',
   differenceMap: 'compareToReference',
   timeSeries: 'multiple',
   depthProfile: 'single'
-} as const satisfies Record<PlotType, ScenarioMode>
+} as const satisfies Record<PlotType, ScenarioSelectionMode>
 
 export type ScenarioSelection =
   | {
@@ -32,9 +32,9 @@ export type ScenarioSelection =
       scenarios: ScenarioSlug[]
     }
 
-export function changeScenarioMode(
+export function changeScenarioSelectionMode(
   selection: ScenarioSelection,
-  mode: ScenarioMode
+  mode: ScenarioSelectionMode
 ): ScenarioSelection {
   if (selection.mode === mode) return selection
 
@@ -54,5 +54,16 @@ export function changeScenarioMode(
 
     case 'multiple':
       return { mode, scenarios: [scenario] }
+  }
+}
+
+export function getMainScenario(selection: ScenarioSelection): ScenarioSlug | null {
+  switch (selection.mode) {
+    case 'single':
+    case 'compareToReference':
+      return selection.scenario
+
+    case 'multiple':
+      return selection.scenarios[0] ?? null
   }
 }
