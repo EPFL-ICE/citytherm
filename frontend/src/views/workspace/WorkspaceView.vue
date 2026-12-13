@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import QueryState from '@/components/ui/QueryState.vue'
 import PlanePicker from '@/components/workspace/PlanePicker.vue'
 import PlotTypeSelect, { type PlotType } from '@/components/workspace/PlotTypeSelect.vue'
 import ScenarioPicker from '@/components/workspace/ScenarioPicker.vue'
@@ -18,7 +17,6 @@ import {
   type ScenarioSelection
 } from '@/lib/workspace/scenarios'
 import type { VariableSlug } from '@/lib/workspace/variables'
-import { useScenariosQuery } from '@/queries/workspace/useScenariosQuery'
 import { computed, ref, watch } from 'vue'
 
 // Plot type
@@ -26,8 +24,6 @@ import { computed, ref, watch } from 'vue'
 const plotType = ref<PlotType>('differenceMap')
 
 // Scenarios
-
-const scenariosQuery = useScenariosQuery()
 
 const scenarioMode = computed(() => scenarioModeByPlotType[plotType.value])
 
@@ -79,11 +75,7 @@ const selectedVariables = ref<VariableSlug[]>(['T', 'PET'])
       <v-sheet border class="pa-2 mb-2">
         <h3 class="mb-2">2 &nbsp; Scenario(s)</h3>
 
-        <QueryState :query="scenariosQuery" error-message="Could not load scenarios.">
-          <template #ok="{ data: scenarios }">
-            <ScenarioPicker v-model="scenarioSelection" :scenarios="scenarios" />
-          </template>
-        </QueryState>
+        <ScenarioPicker v-model="scenarioSelection" />
       </v-sheet>
 
       <v-sheet border class="pa-2 mb-2">

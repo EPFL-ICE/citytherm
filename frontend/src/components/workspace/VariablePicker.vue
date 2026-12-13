@@ -3,11 +3,7 @@ import CheckboxTree, { type CheckboxTreeItem } from '@/components/ui/CheckboxTre
 import QueryState from '@/components/ui/QueryState.vue'
 import { getMainScenario, type LocationSelection } from '@/lib/workspace/locations'
 import type { ScenarioSelection } from '@/lib/workspace/scenarios'
-import {
-  getVariableCategories,
-  isVariableAvailable,
-  type VariableSlug
-} from '@/lib/workspace/variables'
+import type { VariableSlug } from '@/lib/workspace/variables'
 import { useTimeSeriesPointsQuery } from '@/queries/workspace/useTimeSeriesPointsQuery'
 import { useVariablesQuery } from '@/queries/workspace/useVariablesQuery'
 import { computed, watchPostEffect } from 'vue'
@@ -34,35 +30,23 @@ const selectedPoint = computed(() => {
 
 const enabledVariables = computed(() => {
   const catalog = variablesQuery.data.value
-  const enabled = new Set<VariableSlug>()
+  if (!catalog) return new Set<VariableSlug>()
 
-  if (!catalog) return enabled
-
-  for (const [slug, variable] of Object.entries(catalog.variables)) {
-    if (isVariableAvailable(slug, variable, props.location, selectedPoint.value)) {
-      enabled.add(slug)
-    }
-  }
-
-  return enabled
+  return catalog.getAvailableSlugs(props.location, selectedPoint.value)
 })
 
 const items = computed<CheckboxTreeItem[]>(() => {
   const catalog = variablesQuery.data.value
   if (!catalog) return []
 
-  return getVariableCategories(catalog).map((category) => ({
+  return catalog.categories.map((category) => ({
     slug: category.slug,
     name: category.name,
-    children: category.variables.map((slug) => {
-      const variable = catalog.variables[slug]
-
-      return {
-        slug,
-        name: variable.units ? `${variable.long_name} (${variable.units})` : variable.long_name,
-        enabled: enabledVariables.value.has(slug)
-      }
-    })
+    children: category.variables.map((slug) => ({
+      slug,
+      name: catalog.getLabel(slug),
+      enabled: enabledVariables.value.has(slug)
+    }))
   }))
 })
 
