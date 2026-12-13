@@ -28,7 +28,9 @@ const pointsQuery = useTimeSeriesPointsQuery(mainScenario)
 const timeSeriesPointsForMainScenario = computed(() => pointsQuery.data.value ?? [])
 
 const availablePoints = computed(() => {
-  return isDepthProfile.value ? getDepthProfilePoints(timeSeriesPointsForMainScenario.value) : timeSeriesPointsForMainScenario.value
+  return isDepthProfile.value
+    ? getDepthProfilePoints(timeSeriesPointsForMainScenario.value)
+    : timeSeriesPointsForMainScenario.value
 })
 
 watch(

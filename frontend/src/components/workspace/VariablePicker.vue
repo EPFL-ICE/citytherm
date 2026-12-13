@@ -53,7 +53,11 @@ const items = computed<CheckboxTreeItem[]>(() => {
 // Let the location picker set its default before validating a cached catalog.
 watchPostEffect(() => {
   if (variablesQuery.status.value !== 'success') return
-  if (props.location.mode !== 'plane' && mainScenario.value && pointsQuery.status.value !== 'success') {
+  if (
+    props.location.mode !== 'plane' &&
+    mainScenario.value &&
+    pointsQuery.status.value !== 'success'
+  ) {
     return
   }
 
