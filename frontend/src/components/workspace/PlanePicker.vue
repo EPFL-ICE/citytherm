@@ -1,24 +1,14 @@
 <script setup lang="ts">
-import {
-  getSimulationPresetsForScenarioSlug,
-  type SimulationPlaneOption,
-  type SimulationPlanePreset
+import type {
+  SimulationPlaneOption,
+  SimulationPlanePreset
 } from '@/lib/simulation/simulationResultPlanesUtils'
-import { getMainScenario, type ScenarioSelection } from '@/lib/workspace/scenarios'
-import { computed } from 'vue'
 
 const props = defineProps<{
-  scenarios: ScenarioSelection
+  planes: SimulationPlaneOption[]
 }>()
 
 const selectedPlane = defineModel<SimulationPlanePreset>({ required: true })
-
-const availablePlanes = computed(() => {
-  const scenario = getMainScenario(props.scenarios)
-  if (!scenario) return []
-
-  return Object.values(getSimulationPresetsForScenarioSlug(scenario))
-})
 
 function planeItemProps(plane: SimulationPlaneOption) {
   return {
@@ -31,14 +21,13 @@ function planeItemProps(plane: SimulationPlaneOption) {
 
 <template>
   <v-select
-    v-if="availablePlanes.length"
-    v-model="selectedPlane"
-    :items="availablePlanes"
+    :model-value="props.planes.length ? selectedPlane : null"
+    :disabled="!props.planes.length"
+    :items="props.planes"
     :item-props="planeItemProps"
     label="Plane"
     density="compact"
     hide-details
+    @update:model-value="selectedPlane = $event"
   />
-
-  <div v-else class="text-body-2 text-medium-emphasis">Select a scenario first.</div>
 </template>

@@ -1,66 +1,13 @@
 <script setup lang="ts">
 import PlanePicker from '@/components/workspace/PlanePicker.vue'
-import PlotTypeSelect, { type PlotType } from '@/components/workspace/PlotTypeSelect.vue'
+import PlotTypeSelect from '@/components/workspace/PlotTypeSelect.vue'
 import ScenarioPicker from '@/components/workspace/ScenarioPicker.vue'
 import TimePicker from '@/components/workspace/TimePicker.vue'
 import TimeSeriesPointPicker from '@/components/workspace/TimeSeriesPointPicker.vue'
 import VariablePicker from '@/components/workspace/VariablePicker.vue'
-import type { SimulationPlanePreset } from '@/lib/simulation/simulationResultPlanesUtils'
-import {
-  locationModeByPlotType,
-  type LocationSelection,
-  type TimeSeriesPointSlug
-} from '@/lib/workspace/locations'
-import {
-  changeScenarioSelectionMode,
-  scenarioModeByPlotType,
-  type ScenarioSelection
-} from '@/lib/workspace/scenarios'
-import type { VariableSlug } from '@/lib/workspace/variables'
-import { computed, ref, watch } from 'vue'
+import { useWorkspace } from '@/composables/useWorkspace'
 
-// Plot type
-
-const plotType = ref<PlotType>('differenceMap')
-
-// Scenarios
-
-const scenarioMode = computed(() => scenarioModeByPlotType[plotType.value])
-
-const scenarioSelection = ref<ScenarioSelection>({
-  mode: 'compareToReference',
-  scenario: 'S3_3',
-  reference: 'S0'
-})
-
-watch(scenarioMode, (mode) => {
-  scenarioSelection.value = changeScenarioSelectionMode(scenarioSelection.value, mode)
-})
-
-// Location
-
-const locationMode = computed(() => locationModeByPlotType[plotType.value])
-
-const selectedPlane = ref<SimulationPlanePreset>('horizontal_human_height')
-const selectedPoint = ref<TimeSeriesPointSlug | null>(null)
-
-const locationSelection = computed<LocationSelection>(() => {
-  const mode = locationMode.value
-
-  if (mode === 'plane') {
-    return { mode, plane: selectedPlane.value }
-  }
-
-  return { mode, point: selectedPoint.value }
-})
-
-// Time
-
-const selectedTime = ref('time_12')
-
-// Variables
-
-const selectedVariables = ref<VariableSlug[]>(['T', 'PET'])
+const workspace = useWorkspace()
 </script>
 
 <template>
@@ -69,36 +16,40 @@ const selectedVariables = ref<VariableSlug[]>(['T', 'PET'])
       <v-sheet border class="pa-2 mb-2">
         <h3 class="mb-2">1 &nbsp; Plot type</h3>
 
-        <PlotTypeSelect v-model="plotType" />
+        <PlotTypeSelect v-model="workspace.plotType" />
       </v-sheet>
 
       <v-sheet border class="pa-2 mb-2">
         <h3 class="mb-2">2 &nbsp; Scenario(s)</h3>
 
-        <ScenarioPicker v-model="scenarioSelection" />
+        <ScenarioPicker v-model="workspace.scenarios" />
       </v-sheet>
 
       <v-sheet border class="pa-2 mb-2">
         <h3 class="mb-2">3 &nbsp; Location</h3>
 
         <PlanePicker
-          v-if="locationMode === 'plane'"
-          v-model="selectedPlane"
-          :scenarios="scenarioSelection"
+          v-if="workspace.locationMode === 'plane'"
+          v-model="workspace.plane"
+          :planes="workspace.availablePlanes"
         />
 
         <TimeSeriesPointPicker
           v-else
-          v-model="selectedPoint"
-          :plot-type="plotType"
-          :scenarios="scenarioSelection"
+          v-model="workspace.point"
+          :scenario="workspace.mainScenario"
+          :points="workspace.availablePoints"
+          :depth-profile="workspace.locationMode === 'depthPoint'"
         />
       </v-sheet>
 
-      <v-sheet v-if="locationMode === 'plane'" border class="pa-2 mb-2">
+      <v-sheet border class="pa-2 mb-2">
         <h3 class="mb-2">4 &nbsp; Time</h3>
 
-        <TimePicker v-model="selectedTime" />
+        <TimePicker
+          v-model="workspace.time"
+          :disabled="workspace.locationMode !== 'plane' || !workspace.mainScenario"
+        />
       </v-sheet>
 
       <v-sheet border class="pa-2">
@@ -109,11 +60,7 @@ const selectedVariables = ref<VariableSlug[]>(['T', 'PET'])
         </div>
       </v-sheet>
 
-      <VariablePicker
-        v-model="selectedVariables"
-        :location="locationSelection"
-        :scenarios="scenarioSelection"
-      />
+      <VariablePicker v-model="workspace.variables" :available="workspace.availableVariables" />
     </v-sheet>
 
     <section class="main-area"></section>

@@ -1,12 +1,5 @@
 <script setup lang="ts">
-const plotTypes = {
-  map: 'Map',
-  differenceMap: 'Difference map',
-  timeSeries: 'Time series',
-  depthProfile: 'Depth profile'
-} as const
-
-export type PlotType = keyof typeof plotTypes
+import { plotTypes, type PlotType } from '@/lib/workspace/plots'
 
 const plotType = defineModel<PlotType>({ required: true })
 </script>

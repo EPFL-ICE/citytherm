@@ -1,80 +1,51 @@
 <script setup lang="ts">
-import QueryState from '@/components/ui/QueryState.vue'
-import type { PlotType } from '@/components/workspace/PlotTypeSelect.vue'
-import {
-  getDepthProfilePoints,
-  locationModeByPlotType,
-  type TimeSeriesPoint,
-  type TimeSeriesPointSlug
-} from '@/lib/workspace/locations'
-import { getMainScenario, type ScenarioSelection } from '@/lib/workspace/scenarios'
+import type { TimeSeriesPoint, TimeSeriesPointSlug } from '@/lib/workspace/locations'
+import type { ScenarioSlug } from '@/lib/workspace/scenarios'
 import { useTimeSeriesPointsQuery } from '@/queries/workspace/useTimeSeriesPointsQuery'
-import { computed, watch } from 'vue'
+import { computed } from 'vue'
 
 const props = defineProps<{
-  plotType: PlotType
-  scenarios: ScenarioSelection
+  scenario: ScenarioSlug | null
+  points: TimeSeriesPoint[]
+  depthProfile: boolean
 }>()
 
-const selectedPoint = defineModel<TimeSeriesPointSlug | null>({
-  required: true
-})
-
-const mainScenario = computed(() => getMainScenario(props.scenarios))
-const locationMode = computed(() => locationModeByPlotType[props.plotType])
-const isDepthProfile = computed(() => locationMode.value === 'depthPoint')
-
-const pointsQuery = useTimeSeriesPointsQuery(mainScenario)
-const timeSeriesPointsForMainScenario = computed(() => pointsQuery.data.value ?? [])
-
-const availablePoints = computed(() => {
-  return isDepthProfile.value
-    ? getDepthProfilePoints(timeSeriesPointsForMainScenario.value)
-    : timeSeriesPointsForMainScenario.value
-})
-
-watch(
-  availablePoints,
-  (points) => {
-    if (pointsQuery.status.value !== 'success') return
-    if (points.some((point) => point.s === selectedPoint.value)) return
-
-    selectedPoint.value = points[0]?.s ?? null
-  },
-  { immediate: true }
-)
+const selectedPoint = defineModel<TimeSeriesPointSlug | null>({ required: true })
+const pointsQuery = useTimeSeriesPointsQuery(() => props.scenario)
 
 function removePointHeight(name: string): string {
   return name.replace(/\s*\([^)]*\)$/, '')
 }
 
-function pointItemProps(point: TimeSeriesPoint) {
+function toPointItem(point: TimeSeriesPoint) {
   const [x, y, z] = point.c
   const displayX = 198 - x
 
   return {
-    title: isDepthProfile.value ? removePointHeight(point.n) : point.n,
-    subtitle: isDepthProfile.value
-      ? `x: ${displayX}, y: ${y}`
-      : `x: ${displayX}, y: ${y}, z: ${z.toFixed(2)} m`,
-    value: point.s
+    title: props.depthProfile ? removePointHeight(point.n) : point.n,
+    value: point.s,
+    props: {
+      subtitle: props.depthProfile
+        ? `x: ${displayX}, y: ${y}`
+        : `x: ${displayX}, y: ${y}, z: ${z.toFixed(2)} m`
+    }
   }
 }
+
+const items = computed(() => props.points.map(toPointItem))
 </script>
 
 <template>
-  <div v-if="!mainScenario" class="text-body-2 text-medium-emphasis">Select a scenario first.</div>
-
-  <QueryState v-else :query="pointsQuery" error-message="Could not load time series points.">
-    <template #ok>
-      <v-select
-        v-model="selectedPoint"
-        :items="availablePoints"
-        :item-props="pointItemProps"
-        label="Time series point"
-        density="compact"
-        hide-details
-      />
-    </template>
-  </QueryState>
+  <v-select
+    v-model="selectedPoint"
+    :items="items"
+    :disabled="!props.points.length"
+    :loading="pointsQuery.isLoading.value"
+    label="Time series point"
+    density="compact"
+    hide-details
+  />
+  <v-alert v-if="pointsQuery.status.value === 'error'" type="error" density="compact">
+    Could not load time series points.
+  </v-alert>
 </template>

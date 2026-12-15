@@ -1,5 +1,5 @@
-import type { PlotType } from '@/components/workspace/PlotTypeSelect.vue'
 import type { SimulationPlanePreset } from '@/lib/simulation/simulationResultPlanesUtils'
+import type { PlotType } from './plots'
 
 export type LocationMode = 'plane' | 'point' | 'depthPoint'
 
@@ -29,6 +29,19 @@ export interface TimeSeriesPoint {
   v: string[]
   d: string[]
   p: SimulationPlanePreset
+}
+
+export function resolvePoint(
+  points: TimeSeriesPoint[],
+  preferred: TimeSeriesPointSlug | null,
+  plane: SimulationPlanePreset
+): TimeSeriesPoint | null {
+  return (
+    points.find((point) => point.s === preferred) ??
+    points.find((point) => point.p === plane) ??
+    points[0] ??
+    null
+  )
 }
 
 export function getDepthProfilePoints(points: TimeSeriesPoint[]): TimeSeriesPoint[] {
