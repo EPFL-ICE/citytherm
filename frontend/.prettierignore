@@ -26,6 +26,7 @@ npm-shrinkwrap.json
 *Dockerfile
 *LICENSE
 *nginx.conf
+security-headers.conf
 
 # Prettier config files
 .prettierignore

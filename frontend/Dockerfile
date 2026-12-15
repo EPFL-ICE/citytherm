@@ -8,5 +8,5 @@ RUN npm run build
 
 FROM nginx:1-alpine AS production-stage
 RUN mkdir /app
-COPY nginx.conf /etc/nginx/nginx.conf
+COPY nginx.conf security-headers.conf /etc/nginx/
 COPY --from=build-stage /app/dist /app
