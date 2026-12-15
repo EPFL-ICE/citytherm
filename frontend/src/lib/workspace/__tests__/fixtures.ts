@@ -1,0 +1,67 @@
+import type { TimeSeriesPoint } from '../locations'
+import type { VariableCatalogData } from '../variables'
+
+const humanHeight = 1.4000000953674316
+
+export const human: TimeSeriesPoint = {
+  s: 'human',
+  n: 'Windward (1.4m)',
+  c: [118, 100, humanHeight],
+  p: 'horizontal_human_height',
+  v: ['T', 'PET'],
+  d: []
+}
+
+export const underground: TimeSeriesPoint = {
+  s: 'underground',
+  n: 'Windward (-0.25m)',
+  c: [118, 100, -0.25],
+  p: 'horizontal_underground',
+  v: ['SoilTemp'],
+  d: ['SoilTemp']
+}
+
+export const deep: TimeSeriesPoint = {
+  ...underground,
+  s: 'deep',
+  n: 'Windward (-1.25m)',
+  c: [118, 100, -1.25],
+  p: 'horizontal_underground_deep'
+}
+
+export const leeward: TimeSeriesPoint = {
+  ...underground,
+  s: 'leeward',
+  n: 'Leeward (-0.25m)',
+  c: [100, 118, -0.25]
+}
+
+export const points = [deep, underground, leeward, human]
+
+export const catalogData: VariableCatalogData = {
+  categories: {
+    atmospheric: { name: 'Atmosphere', variables: ['T'] },
+    comfort: { name: 'Thermal comfort', variables: ['PET'] },
+    ground_parameter: { name: 'Ground', variables: ['SoilTemp'] }
+  },
+  variables: {
+    T: {
+      long_name: 'Air Temperature',
+      units: '°C',
+      available_at: [0.2, humanHeight],
+      category_slug: 'atmospheric'
+    },
+    PET: {
+      long_name: 'PET',
+      units: '°C',
+      available_at: [humanHeight],
+      category_slug: 'comfort'
+    },
+    SoilTemp: {
+      long_name: 'Soil Temperature',
+      units: '°C',
+      available_at: [-0.25, -1.25],
+      category_slug: 'ground_parameter'
+    }
+  }
+}

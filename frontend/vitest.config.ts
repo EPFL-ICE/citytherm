@@ -8,6 +8,8 @@ export default mergeConfig(
   defineConfig({
     test: {
       environment: 'jsdom',
+      // Let Vite process the CSS imports in Vuetify components.
+      server: { deps: { inline: ['vuetify'] } },
       exclude: [...configDefaults.exclude, 'e2e/*'],
       root: fileURLToPath(new URL('./', import.meta.url))
     }
