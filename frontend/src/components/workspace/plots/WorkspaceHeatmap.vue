@@ -4,8 +4,8 @@ import { dataToHeatmapData } from '@/components/simulation/heatmap/heatmapUtils'
 import { simulationVariablesConfig } from '@/config/simulationVariablesConfig'
 import { getGraphAxesForPlane, type ExpectedValueRange } from '@/lib/simulation/graphAxis'
 import type { SimulationPlanePreset } from '@/lib/simulation/simulationResultPlanesUtils'
-import { getSharedRange } from '@/lib/workspace/heatmap'
-import type { Matrix } from '@/lib/workspace/results'
+import type { Matrix } from '@/lib/workspace/Matrix'
+import { Range } from '@/lib/workspace/Range'
 import type { VariableSlug } from '@/lib/workspace/variables'
 import { computed } from 'vue'
 
@@ -20,12 +20,14 @@ const axes = computed(() => {
   const { x, y } = getGraphAxesForPlane(props.plane)
   // MatrixHeatmap uses exclusive category bounds, including for vertical slices.
   return {
-    x: { ...x, max: props.matrix.length },
-    y: { ...y, max: props.matrix[0]?.length ?? 0 }
+    x: { ...x, max: props.matrix.width },
+    y: { ...y, max: props.matrix.height }
   }
 })
-const data = computed(() => dataToHeatmapData(props.matrix, true, props.plane))
-const range = computed(() => props.customRange ?? getSharedRange([props.matrix]))
+const data = computed(() => dataToHeatmapData(props.matrix.data, true, props.plane))
+const range = computed(
+  () => props.customRange ?? props.matrix.range?.padIfConstant() ?? new Range(0, 1)
+)
 const colormap = computed(() => {
   const config = simulationVariablesConfig[props.variable] ?? simulationVariablesConfig.default
   return config.heatmap.colormap

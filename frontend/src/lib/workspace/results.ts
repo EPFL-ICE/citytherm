@@ -1,5 +1,6 @@
 import type { SimulationPlanePreset } from '@/lib/simulation/simulationResultPlanesUtils'
 import type { TimeSeriesPointSlug } from './locations'
+import type { MatrixData } from './Matrix'
 import type { ScenarioSlug } from './scenarios'
 import type { VariableSlug } from './variables'
 
@@ -26,10 +27,8 @@ export interface MultiTimeSeriesParams {
   point: TimeSeriesPointSlug
 }
 
-export type Matrix = (number | null)[][]
-
 export interface PlaneResult {
-  data: Matrix
+  data: MatrixData
 }
 
 export interface Coordinates {

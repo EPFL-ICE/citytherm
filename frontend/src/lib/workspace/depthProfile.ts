@@ -1,3 +1,4 @@
+import { Range } from './Range'
 import type { DepthProfileResult } from './results'
 
 export interface DepthChartOptions {
@@ -7,8 +8,7 @@ export interface DepthChartOptions {
 }
 
 export function toDepthChart(result: DepthProfileResult, options: DepthChartOptions) {
-  let min = Infinity
-  let max = -Infinity
+  const range = new Range()
 
   const series = result.data.map(({ t, v }) => {
     const data: [number, number][] = []
@@ -16,19 +16,18 @@ export function toDepthChart(result: DepthProfileResult, options: DepthChartOpti
       const depth = result.depths_m[i]
       if (value == null || !Number.isFinite(value) || !Number.isFinite(depth)) return
       data.push([value, depth])
-      min = Math.min(min, value)
-      max = Math.max(max, value)
+      range.encompass(value)
     })
     return { name: t.slice(11, 16), data }
   })
 
-  if (!Number.isFinite(min)) return null
+  if (range.isEmpty) return null
 
-  const range: [number, number] = min === max ? [min - 0.1, max + 0.1] : [min, max]
+  const overrideMinMax = options.inferMinMax ? range.padIfConstant().toTuple() : undefined
   const depthRange: [number, number] = [0, 2]
 
   return {
-    axisX: { name: options.label, overrideMinMax: options.inferMinMax ? range : undefined },
+    axisX: { name: options.label, overrideMinMax },
     axisY: { name: 'Depth (m)', overrideMinMax: options.cutAt2m ? depthRange : undefined },
     series
   }

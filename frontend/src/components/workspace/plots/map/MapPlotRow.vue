@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import type { ExpectedValueRange } from '@/lib/simulation/graphAxis'
 import type { SimulationPlanePreset } from '@/lib/simulation/simulationResultPlanesUtils'
-import { mergeRanges } from '@/lib/workspace/heatmap'
+import { Range } from '@/lib/workspace/Range'
 import type { ScenarioSlug } from '@/lib/workspace/scenarios'
 import type { VariableSlug } from '@/lib/workspace/variables'
 import { useScenariosQuery } from '@/queries/workspace/useScenariosQuery'
@@ -16,10 +15,10 @@ defineProps<{
 }>()
 
 const scenariosQuery = useScenariosQuery()
-const ranges = reactive(new Map<ScenarioSlug, ExpectedValueRange>())
-const sharedRange = computed(() => mergeRanges(ranges.values()))
+const ranges = reactive(new Map<ScenarioSlug, Range>())
+const sharedRange = computed(() => Range.merge(ranges.values()) ?? undefined)
 
-function setRange(scenario: ScenarioSlug, range: ExpectedValueRange | null) {
+function setRange(scenario: ScenarioSlug, range: Range | null) {
   if (range) {
     ranges.set(scenario, range)
   } else {

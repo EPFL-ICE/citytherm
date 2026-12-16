@@ -131,6 +131,22 @@ it('shares planes between maps and differences, and reloads only changed resourc
   expect(wrapper.getComponent(MatrixHeatmap).props('overrideMinMax')).toEqual({ min: 10, max: 11 })
 })
 
+it.each([
+  { data: [], limit: 1 },
+  { data: [[null]], limit: 1 },
+  { data: [[0]], limit: 0.1 },
+  { data: [[3, 3]], limit: 3.1 }
+])('uses a symmetric difference scale for $data', async ({ data, limit }) => {
+  const { wrapper } = await mountPlots({
+    [`${root}/S3_3/T/time_12/${plane}`]: { data },
+    [`${root}/S0/T/time_12/${plane}`]: { data: [[0, 0]] }
+  })
+  expect(wrapper.getComponent(MatrixHeatmap).props('overrideMinMax')).toEqual({
+    min: -limit,
+    max: limit
+  })
+})
+
 it('keeps cached time series when scenarios change and renders depth separately', async () => {
   const a = `${root}/S3_3/T/timeSeries/human.json`
   const b = `${root}/S0/T/timeSeries/human.json`
