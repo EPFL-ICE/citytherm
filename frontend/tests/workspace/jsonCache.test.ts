@@ -1,6 +1,6 @@
+import { useJsonCacheStore } from '@/stores/workspace/jsonCache'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { useJsonCacheStore } from './jsonCache'
 
 beforeEach(() => {
   setActivePinia(createPinia())

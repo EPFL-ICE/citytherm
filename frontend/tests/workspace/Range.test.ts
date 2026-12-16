@@ -1,5 +1,5 @@
+import { Range } from '@/lib/workspace/Range'
 import { expect, it } from 'vitest'
-import { Range } from './Range'
 
 it('extends an empty range as samples arrive', () => {
   const range = new Range()

@@ -1,6 +1,6 @@
+import { getDepthProfilePoints, resolvePoint } from '@/lib/workspace/locations'
 import { describe, expect, it } from 'vitest'
-import { deep, human, leeward, points, underground } from './__tests__/fixtures'
-import { getDepthProfilePoints, resolvePoint } from './locations'
+import { deep, human, leeward, points, underground } from './fixtures'
 
 describe('resolvePoint', () => {
   it('prefers an explicit selection over the plane', () => {

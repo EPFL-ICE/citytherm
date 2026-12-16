@@ -1,6 +1,6 @@
+import { toDepthChart } from '@/lib/workspace/depthProfile'
+import { toTimeSeriesChart } from '@/lib/workspace/timeSeries'
 import { expect, it } from 'vitest'
-import { toDepthChart } from './depthProfile'
-import { toTimeSeriesChart } from './timeSeries'
 
 it('aligns scenarios by time, dropping missing samples and preserving zeros', () => {
   const a = {

@@ -1,16 +1,9 @@
-import {
-  catalogData,
-  deep,
-  human,
-  leeward,
-  points,
-  underground
-} from '@/lib/workspace/__tests__/fixtures'
+import { useWorkspace } from '@/composables/useWorkspace'
 import type { TimeSeriesPoint } from '@/lib/workspace/locations'
 import { VariableCatalog } from '@/lib/workspace/variables'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, shallowRef } from 'vue'
-import { useWorkspace } from './useWorkspace'
+import { catalogData, deep, human, leeward, points, underground } from './fixtures'
 
 const catalog = shallowRef<VariableCatalog>()
 const pointsByScenario = shallowRef<Record<string, TimeSeriesPoint[]>>({})

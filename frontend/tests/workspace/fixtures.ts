@@ -1,5 +1,5 @@
-import type { TimeSeriesPoint } from '../locations'
-import type { VariableCatalogData } from '../variables'
+import type { TimeSeriesPoint } from '@/lib/workspace/locations'
+import type { VariableCatalogData } from '@/lib/workspace/variables'
 
 const humanHeight = 1.4000000953674316
 

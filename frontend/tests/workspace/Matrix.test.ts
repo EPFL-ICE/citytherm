@@ -1,5 +1,5 @@
+import { Matrix } from '@/lib/workspace/Matrix'
 import { expect, it } from 'vitest'
-import { Matrix } from './Matrix'
 
 it('uses the outer array for X and the first row for Y', () => {
   const matrix = new Matrix([[1, 2, 3], [4]])

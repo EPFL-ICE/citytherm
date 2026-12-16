@@ -1,5 +1,8 @@
 export class Range {
-  constructor(public min = Infinity, public max = -Infinity) {}
+  constructor(
+    public min = Infinity,
+    public max = -Infinity
+  ) {}
 
   get isEmpty(): boolean {
     return this.min > this.max

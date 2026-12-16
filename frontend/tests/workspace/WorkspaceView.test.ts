@@ -2,13 +2,13 @@ import PlanePicker from '@/components/workspace/PlanePicker.vue'
 import ScenarioPicker from '@/components/workspace/ScenarioPicker.vue'
 import TimePicker from '@/components/workspace/TimePicker.vue'
 import TimeSeriesPointPicker from '@/components/workspace/TimeSeriesPointPicker.vue'
-import { catalogData, human, points, underground } from '@/lib/workspace/__tests__/fixtures'
 import vuetify from '@/plugins/vuetify'
+import WorkspaceView from '@/views/workspace/WorkspaceView.vue'
 import { PiniaColada } from '@pinia/colada'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { afterEach, expect, it, vi } from 'vitest'
-import WorkspaceView from './WorkspaceView.vue'
+import { catalogData, human, points, underground } from './fixtures'
 
 enableAutoUnmount(afterEach)
 afterEach(() => {

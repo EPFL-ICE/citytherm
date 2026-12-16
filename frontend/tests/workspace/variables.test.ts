@@ -1,6 +1,6 @@
+import type { LocationSelection, TimeSeriesPoint } from '@/lib/workspace/locations'
+import { VariableCatalog } from '@/lib/workspace/variables'
 import { describe, expect, it } from 'vitest'
-import type { LocationSelection, TimeSeriesPoint } from './locations'
-import { VariableCatalog } from './variables'
 
 const catalog = new VariableCatalog({
   categories: {
