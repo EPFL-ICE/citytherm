@@ -31,6 +31,10 @@ export interface TimeSeriesPoint {
   p: SimulationPlanePreset
 }
 
+export function removePointHeight(name: string): string {
+  return name.replace(/\s*\([^)]*\)$/, '')
+}
+
 export function resolvePoint(
   points: TimeSeriesPoint[],
   preferred: TimeSeriesPointSlug | null,

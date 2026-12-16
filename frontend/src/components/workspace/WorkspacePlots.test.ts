@@ -3,6 +3,7 @@ import LineChart from '@/components/charts/LineChart.vue'
 import MatrixHeatmap from '@/components/charts/MatrixHeatmap.vue'
 import { useWorkspace, type Workspace } from '@/composables/useWorkspace'
 import { catalogData, points } from '@/lib/workspace/__tests__/fixtures'
+import type { PlaneResult, TimeSeriesResult } from '@/lib/workspace/results'
 import vuetify from '@/plugins/vuetify'
 import { PiniaColada } from '@pinia/colada'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
@@ -10,16 +11,29 @@ import { createPinia } from 'pinia'
 import { afterEach, expect, it, vi } from 'vitest'
 import { h } from 'vue'
 import WorkspacePlots from './WorkspacePlots.vue'
+import DepthProfilePlotCollection from './plots/depthProfile/DepthProfilePlotCollection.vue'
+import DifferenceMapPlotCollection from './plots/differenceMap/DifferenceMapPlotCollection.vue'
+import MapPlot from './plots/map/MapPlot.vue'
+import MapPlotCollection from './plots/map/MapPlotCollection.vue'
+import TimeSeriesPlot from './plots/timeSeries/TimeSeriesPlot.vue'
+import TimeSeriesPlotCollection from './plots/timeSeries/TimeSeriesPlotCollection.vue'
 
 enableAutoUnmount(afterEach)
 afterEach(() => vi.unstubAllGlobals())
 
 const root = '/simulation/scenarios'
 const plane = 'horizontal_human_height.json'
+const scenarios = {
+  S3_3: { slug: 'S3_3', id: 'S3.3', name: 'Grass Cover' },
+  S0: { slug: 'S0', id: 'S0', name: 'Baseline' },
+  S4_1: { slug: 'S4_1', id: 'S4.1', name: 'Third scenario' }
+}
+const { T, SoilTemp } = catalogData.variables
 
 async function mountPlots(
   responses: Record<string, unknown>,
-  configure?: (workspace: Workspace) => void
+  configure?: (workspace: Workspace) => void,
+  variables: typeof catalogData.variables = { T, SoilTemp }
 ) {
   vi.stubGlobal(
     'ResizeObserver',
@@ -31,14 +45,16 @@ async function mountPlots(
   )
   const requests: string[] = []
   vi.stubGlobal('fetch', async (path: string, options: RequestInit) => {
+    if (path === `${root}/scenarios.json`) return Response.json({ scenarios })
     if (path === '/simulation/variablesAttributes.json') {
-      const { T, SoilTemp } = catalogData.variables
-      return Response.json({ ...catalogData, variables: { T, SoilTemp } })
+      return Response.json({ ...catalogData, variables })
     }
     if (path.endsWith('/timeSeriesPoints.json')) return Response.json(points)
-    expect(options.signal).toBeInstanceOf(AbortSignal)
+    expect(options.signal).toBeUndefined()
     requests.push(path)
-    return path in responses ? Response.json(responses[path]) : new Response(null, { status: 404 })
+    return path in responses
+      ? Response.json(await responses[path])
+      : new Response(null, { status: 404 })
   })
 
   let workspace!: Workspace
@@ -71,6 +87,8 @@ it('shares planes between maps and differences, and reloads only changed resourc
     [later]: { data: [[10], [11]] }
   })
 
+  expect(wrapper.get('h2').text()).toBe('Difference map, S3.3 − S0')
+  expect(wrapper.findComponent(DifferenceMapPlotCollection).exists()).toBe(true)
   const difference = wrapper.getComponent(MatrixHeatmap)
   expect(difference.props('data').map(({ value }) => value)).toEqual([
     [1, 0, 6],
@@ -81,6 +99,13 @@ it('shares planes between maps and differences, and reloads only changed resourc
   workspace.plotType = 'map'
   workspace.scenarios = { mode: 'multiple', scenarios: ['S3_3', 'S0'] }
   await flushPromises()
+  expect(wrapper.get('h2').text()).toBe('Map at Horizontal - Human Height (1.4m), at 12:00')
+  expect(wrapper.findComponent(MapPlotCollection).exists()).toBe(true)
+  expect(wrapper.findComponent(DifferenceMapPlotCollection).exists()).toBe(false)
+  expect(wrapper.findAll('h4').map((heading) => heading.text())).toEqual([
+    'S3.3 — Grass Cover',
+    'S0 — Baseline'
+  ])
   const maps = wrapper.findAllComponents(MatrixHeatmap)
   expect(maps).toHaveLength(2)
   for (const map of maps) expect(map.props('overrideMinMax')).toEqual({ min: 2, max: 9 })
@@ -88,16 +113,22 @@ it('shares planes between maps and differences, and reloads only changed resourc
   workspace.plotType = 'differenceMap'
   workspace.scenarios = { mode: 'compareToReference', scenario: 'S0', reference: 'S3_3' }
   await flushPromises()
+  expect(wrapper.get('h2').text()).toBe('Difference map, S0 − S3.3')
   expect(wrapper.getComponent(MatrixHeatmap).props('data')[0].value[2]).toBe(-6)
   expect(requests.sort()).toEqual([reference, scenario])
 
   workspace.plotType = 'map'
   workspace.scenarios = { mode: 'multiple', scenarios: ['S3_3', 'S0'] }
+  await flushPromises()
+  const collection = wrapper.getComponent(MapPlotCollection).element
   workspace.time = 'time_16'
   await flushPromises()
-  expect(requests).toContain(later)
+  expect(wrapper.getComponent(MapPlotCollection).element).toBe(collection)
+  expect(wrapper.get('h2').text()).toContain('16:00')
+  expect(requests.sort()).toEqual([reference, `${root}/S0/T/time_16/${plane}`, scenario, later])
   expect(wrapper.text()).toContain('Could not load map.')
   expect(wrapper.findAllComponents(MatrixHeatmap)).toHaveLength(1)
+  expect(wrapper.getComponent(MatrixHeatmap).props('overrideMinMax')).toEqual({ min: 10, max: 11 })
 })
 
 it('keeps cached time series when scenarios change and renders depth separately', async () => {
@@ -115,10 +146,15 @@ it('keeps cached time series when scenarios change and renders depth separately'
     }
   )
 
+  expect(wrapper.get('h2').text()).toBe('Time series at Windward (1.4m)')
+  expect(wrapper.findComponent(TimeSeriesPlotCollection).exists()).toBe(true)
   expect(wrapper.getComponent(LineChart).props('series')).toEqual([{ name: 'S3_3', data: [22] }])
   workspace.scenarios = { mode: 'multiple', scenarios: ['S3_3', 'S0'] }
   await flushPromises()
-  expect(wrapper.getComponent(LineChart).props('series')).toHaveLength(2)
+  expect(wrapper.getComponent(LineChart).props('series')).toEqual([
+    { name: 'S3_3', data: [22] },
+    { name: 'S0', data: [20] }
+  ])
   workspace.scenarios = { mode: 'multiple', scenarios: ['S3_3'] }
   await flushPromises()
   expect(wrapper.getComponent(LineChart).props('series')).toHaveLength(1)
@@ -126,10 +162,13 @@ it('keeps cached time series when scenarios change and renders depth separately'
 
   workspace.plotType = 'depthProfile'
   await flushPromises()
+  expect(wrapper.get('h2').text()).toBe('Depth profile at Windward')
+  expect(wrapper.findComponent(TimeSeriesPlotCollection).exists()).toBe(false)
   expect(wrapper.findComponent(LineChart).exists()).toBe(false)
   expect(wrapper.text()).toContain('Select at least one variable')
   workspace.variables = ['SoilTemp']
   await flushPromises()
+  expect(wrapper.findComponent(DepthProfilePlotCollection).exists()).toBe(true)
   expect(wrapper.getComponent(DepthChart).props('series')).toEqual([
     { name: '12:00', data: [[18, 0.25]] }
   ])
@@ -137,8 +176,96 @@ it('keeps cached time series when scenarios change and renders depth separately'
 
   workspace.point = 'leeward'
   await flushPromises()
+  expect(wrapper.get('h2').text()).toBe('Depth profile at Leeward')
   expect(wrapper.text()).toContain('Could not load depth profile.')
   expect(wrapper.findComponent(DepthChart).exists()).toBe(false)
+})
+
+it('adds, reorders and removes time series without refetching files', async () => {
+  const a = `${root}/S0/T/timeSeries/human.json`
+  const b = `${root}/S3_3/T/timeSeries/human.json`
+  const { workspace, wrapper, requests } = await mountPlots(
+    {
+      [a]: { data: [{ t: '12:00:00', v: 20 }] },
+      [b]: { data: [{ t: '12:00:00', v: 22 }] }
+    },
+    (ws) => {
+      ws.plotType = 'timeSeries'
+      ws.scenarios = { mode: 'multiple', scenarios: ['S0'] }
+    }
+  )
+  const plotId = wrapper.getComponent(TimeSeriesPlot).vm.$.uid
+  workspace.scenarios = { mode: 'multiple', scenarios: ['S0', 'S3_3'] }
+  await flushPromises()
+  expect(wrapper.getComponent(TimeSeriesPlot).vm.$.uid).toBe(plotId)
+  expect(wrapper.getComponent(LineChart).props('series')).toEqual([
+    { name: 'S0', data: [20] },
+    { name: 'S3_3', data: [22] }
+  ])
+  workspace.scenarios = { mode: 'multiple', scenarios: ['S3_3', 'S0'] }
+  await flushPromises()
+  expect(wrapper.getComponent(LineChart).props('series')).toEqual([
+    { name: 'S3_3', data: [22] },
+    { name: 'S0', data: [20] }
+  ])
+  workspace.scenarios = { mode: 'multiple', scenarios: ['S3_3'] }
+  await flushPromises()
+  expect(wrapper.getComponent(LineChart).props('series')).toEqual([{ name: 'S3_3', data: [22] }])
+  expect(requests).toEqual([a, b])
+})
+
+it('shares pending time series across selections and ignores late results', async () => {
+  let resolveFirst!: (result: TimeSeriesResult) => void
+  let resolveSecond!: (result: TimeSeriesResult) => void
+  const a = `${root}/S3_3/T/timeSeries/human.json`
+  const b = `${root}/S0/T/timeSeries/human.json`
+  const { workspace, wrapper, requests } = await mountPlots(
+    {
+      [a]: new Promise<TimeSeriesResult>((resolve) => {
+        resolveFirst = resolve
+      }),
+      [b]: new Promise<TimeSeriesResult>((resolve) => {
+        resolveSecond = resolve
+      })
+    },
+    (ws) => {
+      ws.plotType = 'timeSeries'
+      ws.scenarios = { mode: 'multiple', scenarios: ['S3_3', 'S0'] }
+    }
+  )
+
+  expect(requests).toEqual([a, b])
+  workspace.scenarios = { mode: 'multiple', scenarios: ['S3_3'] }
+  await flushPromises()
+  expect(wrapper.find('[role="progressbar"]').exists()).toBe(true)
+  resolveFirst({ data: [{ t: '12:00:00', v: 22 }] })
+  await flushPromises()
+  expect(wrapper.getComponent(LineChart).props('series')).toEqual([{ name: 'S3_3', data: [22] }])
+  resolveSecond({ data: [{ t: '12:00:00', v: 20 }] })
+  await flushPromises()
+  expect(wrapper.getComponent(LineChart).props('series')).toEqual([{ name: 'S3_3', data: [22] }])
+  expect(requests).toEqual([a, b])
+})
+
+it('names the failed scenario and retries only its file when the selection returns', async () => {
+  const a = `${root}/S3_3/T/timeSeries/human.json`
+  const b = `${root}/S0/T/timeSeries/human.json`
+  const files: Record<string, TimeSeriesResult> = { [a]: { data: [{ t: '12:00:00', v: 22 }] } }
+  const { workspace, wrapper, requests } = await mountPlots(files, (ws) => {
+    ws.plotType = 'timeSeries'
+    ws.scenarios = { mode: 'multiple', scenarios: ['S3_3', 'S0'] }
+  })
+
+  expect(wrapper.text()).toContain('Could not load time series for S0.')
+  expect(wrapper.findComponent(LineChart).exists()).toBe(false)
+  workspace.scenarios = { mode: 'multiple', scenarios: ['S3_3'] }
+  await flushPromises()
+  expect(wrapper.getComponent(LineChart).props('series')).toEqual([{ name: 'S3_3', data: [22] }])
+  files[b] = { data: [{ t: '13:00:00', v: 20 }] }
+  workspace.scenarios = { mode: 'multiple', scenarios: ['S3_3', 'S0'] }
+  await flushPromises()
+  expect(requests).toEqual([a, b, b])
+  expect(wrapper.text()).toContain('No common time samples available.')
 })
 
 it('skips requests without a scenario and uses the exported mid-building underground filename', async () => {
@@ -147,6 +274,7 @@ it('skips requests without a scenario and uses the exported mid-building undergr
     ws.plotType = 'map'
     ws.scenarios = { mode: 'multiple', scenarios: [] }
   })
+  expect(wrapper.get('h2').text()).toBe('Map')
   expect(wrapper.text()).toContain('Select at least one scenario')
   expect(requests).toEqual([])
   workspace.scenarios = { mode: 'multiple', scenarios: ['S3_3'] }
@@ -155,4 +283,144 @@ it('skips requests without a scenario and uses the exported mid-building undergr
   await flushPromises()
   expect(requests).toEqual([path])
   expect(wrapper.getComponent(MatrixHeatmap).props('axisY').valuesOverride?.[2]).toBe(0.025)
+})
+
+it('updates each variable range as maps load and leave the row', async () => {
+  let resolvePlane!: (result: PlaneResult) => void
+  const delayed = new Promise<PlaneResult>((resolve) => {
+    resolvePlane = resolve
+  })
+  const files = {
+    [`${root}/S3_3/T/time_12/${plane}`]: { data: [[10, 15]] },
+    [`${root}/S0/T/time_12/${plane}`]: { data: [[12, 20]] },
+    [`${root}/S4_1/T/time_12/${plane}`]: delayed,
+    [`${root}/S3_3/PET/time_12/${plane}`]: { data: [[30, 32]] },
+    [`${root}/S0/PET/time_12/${plane}`]: { data: [[33, 35]] },
+    [`${root}/S4_1/PET/time_12/${plane}`]: { data: [[29, 31]] }
+  }
+  const { workspace, wrapper, requests } = await mountPlots(
+    files,
+    (ws) => {
+      ws.plotType = 'map'
+      ws.scenarios = { mode: 'multiple', scenarios: Object.keys(scenarios) }
+    },
+    catalogData.variables
+  )
+
+  function ranges(variable: string) {
+    return wrapper
+      .findAllComponents(MapPlot)
+      .filter((plot) => plot.props('variable') === variable)
+      .map((plot) => plot.props('customRange'))
+  }
+
+  const early = { min: 10, max: 20 }
+  const complete = { min: 8, max: 23 }
+  const pet = { min: 29, max: 35 }
+  expect(wrapper.findAllComponents(MapPlot)).toHaveLength(6)
+  expect(requests.sort()).toEqual(Object.keys(files).sort())
+  expect(wrapper.findAllComponents(MatrixHeatmap)).toHaveLength(5)
+  expect(wrapper.find('[role="progressbar"]').exists()).toBe(true)
+  expect(ranges('T')).toEqual([early, early, early])
+  expect(ranges('PET')).toEqual([pet, pet, pet])
+
+  resolvePlane({ data: [[8, 23]] })
+  await flushPromises()
+  expect(wrapper.findAllComponents(MatrixHeatmap)).toHaveLength(6)
+  expect(ranges('T')).toEqual([complete, complete, complete])
+  expect(ranges('PET')).toEqual([pet, pet, pet])
+  const retainedMap = wrapper
+    .findAllComponents(MapPlot)
+    .find((plot) => plot.props('scenario') === 'S3_3' && plot.props('variable') === 'PET')!
+  const retainedChart = retainedMap.getComponent(MatrixHeatmap).element
+
+  workspace.scenarios = { mode: 'multiple', scenarios: ['S3_3', 'S0'] }
+  await flushPromises()
+  expect(ranges('T')).toEqual([early, early])
+  expect(ranges('PET')).toEqual([
+    { min: 30, max: 35 },
+    { min: 30, max: 35 }
+  ])
+  workspace.variables = ['PET']
+  await flushPromises()
+  expect(wrapper.findAllComponents(MapPlot)).toHaveLength(2)
+  expect(wrapper.getComponent(MatrixHeatmap).element).toBe(retainedChart)
+  expect(ranges('T')).toEqual([])
+
+  workspace.variables = ['T', 'PET']
+  workspace.scenarios = { mode: 'multiple', scenarios: Object.keys(scenarios) }
+  await flushPromises()
+  expect(ranges('T')).toEqual([complete, complete, complete])
+  expect(requests.sort()).toEqual(Object.keys(files).sort())
+})
+
+it('keeps the existing plot when adding a scenario and clears old ranges on a plane change', async () => {
+  const initial = `${root}/S3_3/T/time_12/${plane}`
+  const extra = `${root}/S0/T/time_12/${plane}`
+  const { workspace, wrapper, requests } = await mountPlots(
+    {
+      [initial]: { data: [[12, 15]] },
+      [extra]: { data: [[8, 19]] },
+      [`${root}/S3_3/T/time_12/horizontal_ground.json`]: { data: [[null]] },
+      [`${root}/S0/T/time_12/horizontal_ground.json`]: { data: [[25, 30]] },
+      [`${root}/S3_3/T/time_16/horizontal_ground.json`]: { data: [] },
+      [`${root}/S0/T/time_16/horizontal_ground.json`]: { data: [[null]] }
+    },
+    (ws) => {
+      ws.plotType = 'map'
+    }
+  )
+
+  const chart = wrapper.getComponent(MatrixHeatmap).element
+  expect(requests).toEqual([initial])
+  workspace.scenarios = { mode: 'multiple', scenarios: ['S3_3', 'S0'] }
+  await flushPromises()
+  expect(requests).toEqual([initial, extra])
+  expect(wrapper.getComponent(MatrixHeatmap).element).toBe(chart)
+  expect(wrapper.getComponent(MatrixHeatmap).props('overrideMinMax')).toEqual({ min: 8, max: 19 })
+
+  workspace.plane = 'horizontal_ground'
+  await flushPromises()
+  for (const plot of wrapper.findAllComponents(MapPlot)) {
+    expect(plot.props('customRange')).toEqual({ min: 25, max: 30 })
+  }
+
+  workspace.time = 'time_16'
+  await flushPromises()
+  const maps = wrapper.findAllComponents(MapPlot)
+  expect(maps).toHaveLength(2)
+  for (const plot of maps) {
+    expect(plot.props('customRange')).toBeUndefined()
+    expect(plot.getComponent(MatrixHeatmap).props('overrideMinMax')).toEqual({ min: 0, max: 1 })
+  }
+})
+
+it('lets a standalone map infer its range or accept a custom range without refetching', async () => {
+  const fetchMock = vi.fn(async () => Response.json({ data: [[4, 7]] }))
+  const onDataRange = vi.fn()
+  vi.stubGlobal('fetch', fetchMock)
+  const wrapper = mount(MapPlot, {
+    props: {
+      scenario: 'S3_3',
+      variable: 'T',
+      plane: 'horizontal_human_height',
+      time: 'time_12',
+      onDataRange
+    },
+    global: {
+      plugins: [createPinia(), PiniaColada, vuetify],
+      stubs: { MatrixHeatmap: true, VProgressLinear: true }
+    }
+  })
+  await flushPromises()
+  const map = wrapper.getComponent(MatrixHeatmap)
+  expect(map.props('overrideMinMax')).toEqual({ min: 4, max: 7 })
+  await wrapper.setProps({ customRange: { min: 0, max: 10 } })
+  expect(map.props('overrideMinMax')).toEqual({ min: 0, max: 10 })
+  await wrapper.setProps({ customRange: undefined })
+  expect(map.props('overrideMinMax')).toEqual({ min: 4, max: 7 })
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  expect(onDataRange.mock.calls).toEqual([[null], [{ min: 4, max: 7 }]])
+  wrapper.unmount()
+  expect(onDataRange).toHaveBeenLastCalledWith(null)
 })

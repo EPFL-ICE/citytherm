@@ -1,9 +1,35 @@
 import { describe, expect, it } from 'vitest'
 import { toDepthChart } from './depthProfile'
-import { getSharedRange, getSymmetricRange, subtractMatrices } from './heatmap'
+import {
+  getMatrixRange,
+  getSharedRange,
+  getSymmetricRange,
+  mergeRanges,
+  subtractMatrices
+} from './heatmap'
 import { toTimeSeriesChart } from './timeSeries'
 
 describe('workspace maps', () => {
+  it('reports only finite matrix ranges and merges the remaining contributions', () => {
+    expect(getMatrixRange([])).toBeNull()
+    expect(getMatrixRange([[null]])).toBeNull()
+    expect(
+      getMatrixRange([
+        [null, 0],
+        [3, -2]
+      ])
+    ).toEqual({ min: -2, max: 3 })
+    expect(getMatrixRange([[5]])).toEqual({ min: 4.9, max: 5.1 })
+
+    const ranges = new Map([
+      ['S0', { min: -2, max: 3 }],
+      ['S3_3', { min: 1, max: 6 }]
+    ])
+    expect(mergeRanges(ranges.values())).toEqual({ min: -2, max: 6 })
+    ranges.clear()
+    expect(mergeRanges(ranges.values())).toBeUndefined()
+  })
+
   it('subtracts the reference, preserving missing cells in either matrix', () => {
     const scenario = [
       [3, 0, null],

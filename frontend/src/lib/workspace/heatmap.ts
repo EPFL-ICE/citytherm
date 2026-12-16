@@ -1,4 +1,7 @@
-import { getMinMaxAcrossMultipleScenarios } from '@/components/simulation/heatmap/heatmapUtils'
+import {
+  getMinMax,
+  getMinMaxAcrossMultipleScenarios
+} from '@/components/simulation/heatmap/heatmapUtils'
 import type { ExpectedValueRange } from '@/lib/simulation/graphAxis'
 import type { Matrix } from './results'
 
@@ -9,6 +12,25 @@ export function subtractMatrices(scenario: Matrix, reference: Matrix): Matrix {
       return value == null || baseline == null ? null : value - baseline
     })
   )
+}
+
+export function getMatrixRange(matrix: Matrix): ExpectedValueRange | null {
+  const { min, max } = getMinMax(matrix)
+  if (!Number.isFinite(min) || !Number.isFinite(max)) return null
+  return { min, max }
+}
+
+export function mergeRanges(ranges: Iterable<ExpectedValueRange>): ExpectedValueRange | undefined {
+  let min = Infinity
+  let max = -Infinity
+
+  for (const range of ranges) {
+    min = Math.min(min, range.min)
+    max = Math.max(max, range.max)
+  }
+
+  if (!Number.isFinite(min) || !Number.isFinite(max)) return undefined
+  return { min, max }
 }
 
 export function getSharedRange(matrices: Matrix[]): ExpectedValueRange {

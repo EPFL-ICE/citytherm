@@ -4,6 +4,7 @@ import { dataToHeatmapData } from '@/components/simulation/heatmap/heatmapUtils'
 import { simulationVariablesConfig } from '@/config/simulationVariablesConfig'
 import { getGraphAxesForPlane, type ExpectedValueRange } from '@/lib/simulation/graphAxis'
 import type { SimulationPlanePreset } from '@/lib/simulation/simulationResultPlanesUtils'
+import { getSharedRange } from '@/lib/workspace/heatmap'
 import type { Matrix } from '@/lib/workspace/results'
 import type { VariableSlug } from '@/lib/workspace/variables'
 import { computed } from 'vue'
@@ -12,7 +13,7 @@ const props = defineProps<{
   matrix: Matrix
   plane: SimulationPlanePreset
   variable: VariableSlug
-  range: ExpectedValueRange
+  customRange?: ExpectedValueRange
 }>()
 
 const axes = computed(() => {
@@ -24,11 +25,11 @@ const axes = computed(() => {
   }
 })
 const data = computed(() => dataToHeatmapData(props.matrix, true, props.plane))
-const colormap = computed(
-  () =>
-    (simulationVariablesConfig[props.variable] ?? simulationVariablesConfig.default).heatmap
-      .colormap
-)
+const range = computed(() => props.customRange ?? getSharedRange([props.matrix]))
+const colormap = computed(() => {
+  const config = simulationVariablesConfig[props.variable] ?? simulationVariablesConfig.default
+  return config.heatmap.colormap
+})
 </script>
 
 <template>

@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import type { TimeSeriesPoint, TimeSeriesPointSlug } from '@/lib/workspace/locations'
+import {
+  removePointHeight,
+  type TimeSeriesPoint,
+  type TimeSeriesPointSlug
+} from '@/lib/workspace/locations'
 import type { ScenarioSlug } from '@/lib/workspace/scenarios'
 import { useTimeSeriesPointsQuery } from '@/queries/workspace/useTimeSeriesPointsQuery'
 import { computed } from 'vue'
@@ -12,10 +16,6 @@ const props = defineProps<{
 
 const selectedPoint = defineModel<TimeSeriesPointSlug | null>({ required: true })
 const pointsQuery = useTimeSeriesPointsQuery(() => props.scenario)
-
-function removePointHeight(name: string): string {
-  return name.replace(/\s*\([^)]*\)$/, '')
-}
 
 function toPointItem(point: TimeSeriesPoint) {
   const [x, y, z] = point.c

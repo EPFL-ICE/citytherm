@@ -10,8 +10,18 @@ export interface PlaneParams {
   time: string
 }
 
+export interface DifferenceMapParams extends PlaneParams {
+  reference: ScenarioSlug
+}
+
 export interface PointParams {
   scenario: ScenarioSlug
+  variable: VariableSlug
+  point: TimeSeriesPointSlug
+}
+
+export interface MultiTimeSeriesParams {
+  scenarios: ScenarioSlug[]
   variable: VariableSlug
   point: TimeSeriesPointSlug
 }
