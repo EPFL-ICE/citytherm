@@ -39,7 +39,10 @@ async function mountWorkspace() {
   vi.stubGlobal('fetch', fetchMock)
 
   const wrapper = mount(WorkspaceView, {
-    global: { plugins: [createPinia(), PiniaColada, vuetify] }
+    global: {
+      plugins: [createPinia(), PiniaColada, vuetify],
+      stubs: { WorkspacePlots: true }
+    }
   })
   await flushPromises()
 

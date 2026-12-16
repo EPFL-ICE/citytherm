@@ -21,13 +21,15 @@ import { useTimeSeriesPointsQuery } from '@/queries/workspace/useTimeSeriesPoint
 import { useVariablesQuery } from '@/queries/workspace/useVariablesQuery'
 import { computed, reactive, ref } from 'vue'
 
+const defaultScenario: ScenarioSlug = 'S3_3'
+
 export function useWorkspace() {
   const plotType = ref<PlotType>('differenceMap')
 
   // Scenarios
 
   const scenarioMode = computed(() => scenarioModeByPlotType[plotType.value])
-  const preferredScenarios = ref<ScenarioSlug[]>(['S3_3'])
+  const preferredScenarios = ref<ScenarioSlug[]>([defaultScenario])
   const preferredReference = ref<ScenarioSlug>('S0')
 
   const scenarios = computed<ScenarioSelection>({
@@ -41,7 +43,7 @@ export function useWorkspace() {
       const reference = preferredReference.value
       if (reference !== scenario) return { mode, scenario, reference }
 
-      return { mode, scenario, reference: scenario === 'S0' ? 'S1_1' : 'S0' }
+      return { mode, scenario, reference: scenario === 'S0' ? defaultScenario : 'S0' }
     },
 
     set(selection) {

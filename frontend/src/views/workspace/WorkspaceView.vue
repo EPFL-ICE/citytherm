@@ -5,6 +5,7 @@ import ScenarioPicker from '@/components/workspace/ScenarioPicker.vue'
 import TimePicker from '@/components/workspace/TimePicker.vue'
 import TimeSeriesPointPicker from '@/components/workspace/TimeSeriesPointPicker.vue'
 import VariablePicker from '@/components/workspace/VariablePicker.vue'
+import WorkspacePlots from '@/components/workspace/WorkspacePlots.vue'
 import { useWorkspace } from '@/composables/useWorkspace'
 
 const workspace = useWorkspace()
@@ -63,7 +64,9 @@ const workspace = useWorkspace()
       <VariablePicker v-model="workspace.variables" :available="workspace.availableVariables" />
     </v-sheet>
 
-    <section class="main-area"></section>
+    <section class="main-area">
+      <WorkspacePlots :workspace="workspace" />
+    </section>
   </div>
 </template>
 

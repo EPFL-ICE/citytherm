@@ -1,0 +1,42 @@
+import type { SimulationPlanePreset } from '@/lib/simulation/simulationResultPlanesUtils'
+import type { TimeSeriesPointSlug } from './locations'
+import type { ScenarioSlug } from './scenarios'
+import type { VariableSlug } from './variables'
+
+export interface PlaneParams {
+  scenario: ScenarioSlug
+  variable: VariableSlug
+  plane: SimulationPlanePreset
+  time: string
+}
+
+export interface PointParams {
+  scenario: ScenarioSlug
+  variable: VariableSlug
+  point: TimeSeriesPointSlug
+}
+
+export type Matrix = (number | null)[][]
+
+export interface PlaneResult {
+  data: Matrix
+}
+
+export interface Coordinates {
+  x: number
+  y: number
+  z?: number | null
+}
+
+export interface TimeSeriesResult {
+  requested_coords?: Coordinates
+  true_coords?: Coordinates
+  data: { t: string; v: number | null }[]
+}
+
+export interface DepthProfileResult {
+  requested_coords?: Coordinates
+  true_coords?: Coordinates
+  depths_m: number[]
+  data: { t: string; v: (number | null)[] }[]
+}
