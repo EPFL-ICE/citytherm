@@ -20,8 +20,8 @@ it('aligns scenarios by time, dropping missing samples and preserving zeros', ()
   }
   expect(
     toTimeSeriesChart([
-      { scenario: 'A', result: a },
-      { scenario: 'B', result: b }
+      { name: 'A', result: a },
+      { name: 'B', result: b }
     ])
   ).toEqual({
     axisX: { name: 'Time', slots: [{ name: '01:00' }, { name: '04:00' }] },

@@ -11,7 +11,7 @@ function itemPropsFor(field: 'scenario' | 'reference') {
   const otherField = field === 'scenario' ? 'reference' : 'scenario'
 
   return (scenario: Scenario) => ({
-    title: `${scenario.id} — ${scenario.name}`,
+    title: scenariosQuery.data.value?.getLabel(scenario.slug) ?? scenario.slug,
     value: scenario.slug,
     disabled:
       selection.value.mode === 'compareToReference' && scenario.slug === selection.value[otherField]
@@ -40,12 +40,12 @@ function selectScenarios(scenarios: ScenarioSlug[]) {
 
 <template>
   <QueryState :query="scenariosQuery" error-message="Could not load scenarios.">
-    <template #ok="{ data: scenarios }">
+    <template #ok="{ data: catalog }">
       <div class="d-flex flex-column ga-2">
         <v-select
           v-if="selection.mode === 'multiple'"
           label="Scenarios"
-          :items="scenarios"
+          :items="catalog.list"
           :item-props="scenarioItemProps"
           :model-value="selection.scenarios"
           multiple
@@ -57,7 +57,7 @@ function selectScenarios(scenarios: ScenarioSlug[]) {
         <template v-else>
           <v-select
             label="Scenario"
-            :items="scenarios"
+            :items="catalog.list"
             :item-props="scenarioItemProps"
             :model-value="selection.scenario"
             density="compact"
@@ -68,7 +68,7 @@ function selectScenarios(scenarios: ScenarioSlug[]) {
           <v-select
             v-if="selection.mode === 'compareToReference'"
             label="Reference"
-            :items="scenarios"
+            :items="catalog.list"
             :item-props="referenceItemProps"
             :model-value="selection.reference"
             density="compact"

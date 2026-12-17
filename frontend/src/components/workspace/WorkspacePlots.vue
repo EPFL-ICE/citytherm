@@ -11,11 +11,13 @@ import TimeSeriesPlotCollection from './plots/timeSeries/TimeSeriesPlotCollectio
 
 const { workspace } = defineProps<{ workspace: Workspace }>()
 
-const scenariosQuery = useScenariosQuery()
+const { data: scenarioCatalog } = useScenariosQuery()
 const variablesQuery = useVariablesQuery()
 
 const selection = computed(() => workspace.scenarios)
-const title = computed(() => getPlotTitle(workspace, scenariosQuery.data.value ?? []))
+const title = computed(() =>
+  getPlotTitle(workspace, (slug) => scenarioCatalog.value?.getId(slug) ?? slug)
+)
 </script>
 
 <template>

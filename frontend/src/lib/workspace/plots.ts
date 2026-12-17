@@ -1,7 +1,7 @@
 import type { Workspace } from '@/composables/useWorkspace'
 import { getSimulationPlaneAvailableTimeSlots } from '@/lib/simulation/simulationResultPlanesUtils'
 import { removePointHeight } from './locations'
-import type { Scenario, ScenarioSlug } from './scenarios'
+import type { ScenarioSlug } from './scenarios'
 
 export const plotTypes = {
   map: 'Map',
@@ -14,12 +14,11 @@ export type PlotType = keyof typeof plotTypes
 
 const timeSlots = getSimulationPlaneAvailableTimeSlots()
 
-export function getPlotTitle(workspace: Workspace, scenarios: Scenario[]): string {
+export function getPlotTitle(
+  workspace: Workspace,
+  scenarioSlugToId: (slug: ScenarioSlug) => string
+): string {
   const { plotType, selectedPoint, scenarios: selection } = workspace
-
-  function scenarioId(slug: ScenarioSlug) {
-    return scenarios.find((scenario) => scenario.slug === slug)?.id ?? slug
-  }
 
   switch (plotType) {
     case 'map': {
@@ -33,8 +32,8 @@ export function getPlotTitle(workspace: Workspace, scenarios: Scenario[]): strin
     case 'differenceMap': {
       if (selection.mode !== 'compareToReference') return plotTypes.differenceMap
 
-      const scenario = scenarioId(selection.scenario)
-      const reference = scenarioId(selection.reference)
+      const scenario = scenarioSlugToId(selection.scenario)
+      const reference = scenarioSlugToId(selection.reference)
       return `Difference map, ${scenario} − ${reference}`
     }
 

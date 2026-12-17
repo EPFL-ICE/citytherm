@@ -8,6 +8,33 @@ export interface Scenario {
   name: string
 }
 
+export interface ScenarioCatalogData {
+  scenarios: Record<ScenarioSlug, Scenario>
+}
+
+export class ScenarioCatalog {
+  private readonly bySlug: Record<ScenarioSlug, Scenario>
+  readonly list: Scenario[]
+
+  constructor(data: ScenarioCatalogData) {
+    this.bySlug = data.scenarios
+    this.list = Object.values(this.bySlug)
+  }
+
+  get(slug: ScenarioSlug): Scenario | undefined {
+    return Object.prototype.hasOwnProperty.call(this.bySlug, slug) ? this.bySlug[slug] : undefined
+  }
+
+  getId(slug: ScenarioSlug): string {
+    return this.get(slug)?.id ?? slug
+  }
+
+  getLabel(slug: ScenarioSlug): string {
+    const scenario = this.get(slug)
+    return scenario ? `${scenario.id} — ${scenario.name}` : slug
+  }
+}
+
 export type ScenarioSelectionMode = 'single' | 'compareToReference' | 'multiple'
 
 export const scenarioModeByPlotType = {

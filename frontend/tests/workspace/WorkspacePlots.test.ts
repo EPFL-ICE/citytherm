@@ -45,7 +45,9 @@ async function mountPlots(
   )
   const requests: string[] = []
   vi.stubGlobal('fetch', async (path: string, options: RequestInit) => {
-    if (path === `${root}/scenarios.json`) return Response.json({ scenarios })
+    if (path === `${root}/scenarios.json`) {
+      return Response.json((await responses[path]) ?? { scenarios })
+    }
     if (path === '/simulation/variablesAttributes.json') {
       return Response.json({ ...catalogData, variables })
     }
@@ -164,11 +166,11 @@ it('keeps cached time series when scenarios change and renders depth separately'
 
   expect(wrapper.get('h2').text()).toBe('Time series at Windward (1.4m)')
   expect(wrapper.findComponent(TimeSeriesPlotCollection).exists()).toBe(true)
-  expect(wrapper.getComponent(LineChart).props('series')).toEqual([{ name: 'S3_3', data: [22] }])
+  expect(wrapper.getComponent(LineChart).props('series')).toEqual([{ name: 'S3.3', data: [22] }])
   workspace.scenarios = { mode: 'multiple', scenarios: ['S3_3', 'S0'] }
   await flushPromises()
   expect(wrapper.getComponent(LineChart).props('series')).toEqual([
-    { name: 'S3_3', data: [22] },
+    { name: 'S3.3', data: [22] },
     { name: 'S0', data: [20] }
   ])
   workspace.scenarios = { mode: 'multiple', scenarios: ['S3_3'] }
@@ -197,6 +199,34 @@ it('keeps cached time series when scenarios change and renders depth separately'
   expect(wrapper.findComponent(DepthChart).exists()).toBe(false)
 })
 
+it('updates series names and errors when scenario metadata arrives without refetching', async () => {
+  let resolveMetadata!: (data: { scenarios: typeof scenarios }) => void
+  const metadata = new Promise((resolve) => {
+    resolveMetadata = resolve
+  })
+  const temperature = `${root}/S3_3/T/timeSeries/human.json`
+  const pet = `${root}/S3_3/PET/timeSeries/human.json`
+  const { wrapper, requests } = await mountPlots(
+    {
+      [`${root}/scenarios.json`]: metadata,
+      [temperature]: { data: [{ t: '12:00:00', v: 22 }] }
+    },
+    (ws) => {
+      ws.plotType = 'timeSeries'
+    },
+    catalogData.variables
+  )
+
+  expect(wrapper.getComponent(LineChart).props('series')).toEqual([{ name: 'S3_3', data: [22] }])
+  expect(wrapper.text()).toContain('Could not load time series for S3_3.')
+
+  resolveMetadata({ scenarios })
+  await flushPromises()
+  expect(wrapper.getComponent(LineChart).props('series')).toEqual([{ name: 'S3.3', data: [22] }])
+  expect(wrapper.text()).toContain('Could not load time series for S3.3.')
+  expect(requests).toEqual([temperature, pet])
+})
+
 it('adds, reorders and removes time series without refetching files', async () => {
   const a = `${root}/S0/T/timeSeries/human.json`
   const b = `${root}/S3_3/T/timeSeries/human.json`
@@ -216,17 +246,17 @@ it('adds, reorders and removes time series without refetching files', async () =
   expect(wrapper.getComponent(TimeSeriesPlot).vm.$.uid).toBe(plotId)
   expect(wrapper.getComponent(LineChart).props('series')).toEqual([
     { name: 'S0', data: [20] },
-    { name: 'S3_3', data: [22] }
+    { name: 'S3.3', data: [22] }
   ])
   workspace.scenarios = { mode: 'multiple', scenarios: ['S3_3', 'S0'] }
   await flushPromises()
   expect(wrapper.getComponent(LineChart).props('series')).toEqual([
-    { name: 'S3_3', data: [22] },
+    { name: 'S3.3', data: [22] },
     { name: 'S0', data: [20] }
   ])
   workspace.scenarios = { mode: 'multiple', scenarios: ['S3_3'] }
   await flushPromises()
-  expect(wrapper.getComponent(LineChart).props('series')).toEqual([{ name: 'S3_3', data: [22] }])
+  expect(wrapper.getComponent(LineChart).props('series')).toEqual([{ name: 'S3.3', data: [22] }])
   expect(requests).toEqual([a, b])
 })
 
@@ -256,10 +286,10 @@ it('shares pending time series across selections and ignores late results', asyn
   expect(wrapper.find('[role="progressbar"]').exists()).toBe(true)
   resolveFirst({ data: [{ t: '12:00:00', v: 22 }] })
   await flushPromises()
-  expect(wrapper.getComponent(LineChart).props('series')).toEqual([{ name: 'S3_3', data: [22] }])
+  expect(wrapper.getComponent(LineChart).props('series')).toEqual([{ name: 'S3.3', data: [22] }])
   resolveSecond({ data: [{ t: '12:00:00', v: 20 }] })
   await flushPromises()
-  expect(wrapper.getComponent(LineChart).props('series')).toEqual([{ name: 'S3_3', data: [22] }])
+  expect(wrapper.getComponent(LineChart).props('series')).toEqual([{ name: 'S3.3', data: [22] }])
   expect(requests).toEqual([a, b])
 })
 
@@ -276,7 +306,7 @@ it('names the failed scenario and retries only its file when the selection retur
   expect(wrapper.findComponent(LineChart).exists()).toBe(false)
   workspace.scenarios = { mode: 'multiple', scenarios: ['S3_3'] }
   await flushPromises()
-  expect(wrapper.getComponent(LineChart).props('series')).toEqual([{ name: 'S3_3', data: [22] }])
+  expect(wrapper.getComponent(LineChart).props('series')).toEqual([{ name: 'S3.3', data: [22] }])
   files[b] = { data: [{ t: '13:00:00', v: 20 }] }
   workspace.scenarios = { mode: 'multiple', scenarios: ['S3_3', 'S0'] }
   await flushPromises()

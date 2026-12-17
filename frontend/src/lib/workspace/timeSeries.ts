@@ -1,13 +1,12 @@
 import type { TimeSeriesResult } from './results'
-import type { ScenarioSlug } from './scenarios'
 
 export interface TimeSeriesInput {
-  scenario: ScenarioSlug
+  name: string
   result: TimeSeriesResult
 }
 
 export function toTimeSeriesChart(results: TimeSeriesInput[]) {
-  const series = results.map(({ scenario }) => ({ name: scenario, data: [] as number[] }))
+  const series = results.map(({ name }) => ({ name, data: [] as number[] }))
   const slots: { name: string }[] = []
   const byTime = results.map(({ result }) => new Map(result.data.map(({ t, v }) => [t, v])))
 

@@ -14,7 +14,7 @@ defineProps<{
   time: string
 }>()
 
-const scenariosQuery = useScenariosQuery()
+const { data: scenarioCatalog } = useScenariosQuery()
 const ranges = reactive(new Map<ScenarioSlug, Range>())
 const sharedRange = computed(() => Range.merge(ranges.values()) ?? undefined)
 
@@ -25,17 +25,12 @@ function setRange(scenario: ScenarioSlug, range: Range | null) {
     ranges.delete(scenario)
   }
 }
-
-function scenarioLabel(slug: ScenarioSlug): string {
-  const scenario = scenariosQuery.data.value?.find((s) => s.slug === slug)
-  return scenario ? `${scenario.id} — ${scenario.name}` : slug
-}
 </script>
 
 <template>
   <div class="maps">
     <div v-for="scenario in scenarios" :key="scenario">
-      <h4 class="mb-2">{{ scenarioLabel(scenario) }}</h4>
+      <h4 class="mb-2">{{ scenarioCatalog?.getLabel(scenario) ?? scenario }}</h4>
 
       <MapPlot
         :scenario="scenario"

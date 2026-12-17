@@ -75,8 +75,8 @@ it('switches between cached point and plane controls with one request per metada
     expect(picker.get('input').element.disabled).toBe(false)
   }
 
-  expect(wrapper.text()).toContain('Grass Cover')
-  expect(wrapper.text()).toContain('Baseline')
+  expect(wrapper.text()).toContain('S3.3 — Grass Cover')
+  expect(wrapper.text()).toContain('S0 — Baseline')
   expectTimeDisabled(false)
   expect(fetchMock).toHaveBeenCalledTimes(2)
 
