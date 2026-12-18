@@ -28,7 +28,7 @@ export interface TimeSeriesPoint {
   c: [number, number, number]
   v: string[]
   d: string[]
-  p: SimulationPlanePreset
+  p: SimulationPlanePreset | null
 }
 
 export function removePointHeight(name: string): string {

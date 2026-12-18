@@ -1,4 +1,6 @@
+from dataclasses import dataclass
 from itertools import islice
+from typing import Literal
 import re
 import xarray as xr
 import json
@@ -108,16 +110,14 @@ variable_categories = {
     },
 }
 
+atmosphere_variables = variable_categories["atmospheric"]["variables"]
+
 underground_level_variables = [
     "SoilTemp",
 ]
 
 ground_level_variables = [
-    "T",
-    "RelHum",
-    "SpecHum",
-    "WindSpd",
-    "TMRT",
+    *atmosphere_variables,
     "QSWDir",
     "QSWDiff",
     "QSWRefl",
@@ -140,7 +140,7 @@ surface_level_variables = [
     # "SkyViewFactor", # Dolaana asked to remove this
 ]
 building_data_variables = [
-    "$Fac_WallTempNode1Outside", # $ gets replaced by either X or Y depending on wall orientation
+    "$Fac_WallTempNode1Outside",
     "$Fac_WallSystemLWEmitted",
     "$Fac_WallSystemSWReceived",
     "$Fac_WallSystemSWDirAbsorbed",
@@ -176,24 +176,54 @@ def process_netcdf(scenario_name: str, input_directory: str, output_directory: s
     save_plane_slices_for_multiple_vars_at_multiple_times(scenario_name, ds, output_directory, variable_names=var_keys, time_indices=[0, 4, 8, 12, 16, 20])
     print("Done processing simulation results slices.", end="\n\n")
 
-    print("Exporting time series points list...") # defined in make_horizontal_time_series_points
-    export_time_series_points_list(scenario_name, var_keys, output_directory)
-    print("Done exporting time series points list.", end="\n\n")
+    points = get_time_series_points(scenario_name)
 
-    print("Exporting depth series points...")
-    depth_points = get_time_series_points_list(scenario_name, underground_level_variables)
-    export_depth_series_for_time_series_points(scenario_name, ds, depth_points, output_directory)
-    print("Done exporting depth time series points.", end="\n\n")
+    depth_points = [
+        point for point in points
+        if point.depth_variables
+    ]
 
-    print("Exporting depth temporal variations points...")
-    depth_points = filter(lambda x: x["c"][2] > -0.5, get_time_series_points_list(scenario_name, underground_level_variables))
-    export_depth_temporal_variations_for_time_series_points(scenario_name, ds, depth_points, output_directory)
-    print("Done exporting depth temporal variations points.", end="\n\n")
+    shallow_depth_points = [
+        point for point in depth_points
+        if point.coords[2] > -0.5
+    ]
+
+    print("Exporting time series points list...")
+
+    save_json_for_scenario(
+        [point.to_json() for point in points],
+        output_directory,
+        scenario_name,
+        "",
+        "timeSeriesPoints",
+    )
 
     print("Exporting time series points...")
-    points = get_time_series_points_list(scenario_name, var_keys)
-    export_time_series_points(scenario_name, ds, points, output_directory)
-    print("Done exporting time series points.", end="\n\n")
+
+    export_time_series_points(
+        scenario_name,
+        ds,
+        points,
+        output_directory,
+    )
+
+    print("Exporting depth series points...")
+
+    export_depth_series_for_time_series_points(
+        scenario_name,
+        ds,
+        depth_points,
+        output_directory,
+    )
+
+    print("Exporting depth temporal variations points...")
+
+    export_depth_temporal_variations_for_time_series_points(
+        scenario_name,
+        ds,
+        shallow_depth_points,
+        output_directory,
+    )
 
     print("Done !", end="\n\n\n\n")
 
@@ -801,17 +831,24 @@ def attach_category_slug_to_variable_attrs(variable_name: str, attrs: dict):
     return attrs
 
 def hardcoded_overrides(variable_name: str, attrs: dict):
-    if variable_name == "UTCI" or variable_name == "PET":
+    if variable_name in ("UTCI", "PET"):
         attrs["available_at"] = [human_height]
+
     elif variable_name in surface_level_variables:
         attrs["available_at"] = [0.2]
         attrs["group"] = "surface_level"
+
     elif variable_name in building_data_variables:
-        attrs["available_at"] = [human_height, 17.0, 31.0]
+        attrs["available_at"] = [human_height, 16.0, 17.0, 30.0, 31.0]
         attrs["group"] = "building_data"
+
     elif variable_name in underground_level_variables:
-        attrs["available_at"] = [-0.25, -1.250]
+        attrs["available_at"] = [-0.25, -1.25]
         attrs["group"] = "underground_level"
+
+    elif variable_name in atmosphere_variables:
+        attrs["available_at"] = [0.2, human_height, 8.0, 15.0, 17.0, 31.0]
+
     else:
         attrs["available_at"] = [0.2, human_height, 17.0, 31.0]
 
@@ -966,73 +1003,187 @@ def get_underground_plane_slicers_for_scenario(scenario: str):
         },
     ]
 
-# Export time series points list
+# Time series points
 
-def make_time_series_point(name: str, slug: str, coords: list[float], available_variables: list[str], depth_variables: list[str], corresponding_plane: str):
-    return {
-        "n": name,
-        "s": slug,
-        "c": coords,
-        "v": available_variables,
-        "d": depth_variables,
-        "p": corresponding_plane
-    }
+Coordinates = tuple[float, float, float]
+Orientation = Literal["X", "Y", "Z"]
 
-def make_horizontal_time_series_points(variable_names: list[str], scenario_name: str):
-    canopy_height = get_building_height(scenario_name) + 1.0
+
+@dataclass(frozen=True)
+class TimeSeriesPoint:
+    name: str
+    slug: str
+    coords: Coordinates
+    variables: tuple[str, ...]
+    plane: str | None = None
+    depth_variables: tuple[str, ...] = ()
+    orientation: Orientation | None = None
+
+    def netcdf_variable(self, variable: str) -> str:
+        if self.orientation is None:
+            return variable
+
+        return variable.replace("$", self.orientation)
+
+    def to_json(self) -> dict:
+        return {
+            "n": self.name,
+            "s": self.slug,
+            "c": self.coords,
+            "v": self.variables,
+            "d": self.depth_variables,
+            "p": self.plane,
+        }
+
+
+def get_canyon_side_points(
+    side: Literal["windward", "leeward"],
+    xy: tuple[float, float],
+    mid_height: float,
+) -> list[TimeSeriesPoint]:
+    name = f"Urban canyon, {side}"
+    slug = f"urban_canyon_{side}"
 
     return [
-        make_time_series_point("Urban canyon, windward (-1.25m)", "urban_canyon_windward_underground_deep", [118.0, 100.0, -1.25], list(filter(lambda var: (var in underground_level_variables), variable_names)), underground_level_variables, "horizontal_underground_deep"),
-        make_time_series_point("Urban canyon, leeward (-1.25m)", "urban_canyon_leeward_underground_deep", [100.0, 118.0, -1.25], list(filter(lambda var: (var in underground_level_variables), variable_names)), underground_level_variables, "horizontal_underground_deep"),
-        make_time_series_point("Urban canyon, windward (-0.25m)", "urban_canyon_windward_underground", [118.0, 100.0, -0.25], list(filter(lambda var: (var in underground_level_variables), variable_names)), underground_level_variables, "horizontal_underground"),
-        make_time_series_point("Urban canyon, leeward (-0.25m)", "urban_canyon_leeward_underground", [100.0, 118.0, -0.25], list(filter(lambda var: (var in underground_level_variables), variable_names)), underground_level_variables, "horizontal_underground"),
-        make_time_series_point("Urban canyon, windward (0.2m)", "urban_canyon_windward_ground", [118.0, 100.0, 0.2], list(filter(lambda var: (var not in building_data_variables and var not in underground_level_variables), variable_names)), [], "horizontal_ground"),
-        make_time_series_point("Urban canyon, leeward (0.2m)", "urban_canyon_leeward_ground", [100.0, 118.0, 0.2], list(filter(lambda var: (var not in building_data_variables and var not in underground_level_variables), variable_names)), [], "horizontal_ground"),
-        make_time_series_point("Urban canyon, windward (1.4m)", "urban_canyon_windward_human_height", [118.0, 100.0, human_height], list(filter(lambda var: (var not in surface_level_variables and var not in underground_level_variables), variable_names)), [], "horizontal_human_height"),
-        make_time_series_point("Urban canyon, leeward (1.4m)", "urban_canyon_leeward_human_height", [100.0, 118.0, human_height], list(filter(lambda var: (var not in surface_level_variables and var not in underground_level_variables), variable_names)), [], "horizontal_human_height"),
-        make_time_series_point(f"Building roof ({canopy_height}m)", "building_roof", [118.0, 118.0, canopy_height], list(filter(lambda var: (var not in surface_level_variables and var not in underground_level_variables), variable_names)), [], "horizontal_building_canopy"),
+        TimeSeriesPoint(
+            name=f"{name} (-1.25 m)",
+            slug=f"{slug}_underground_deep",
+            coords=(*xy, -1.25),
+            variables=tuple(underground_level_variables),
+            depth_variables=("SoilTemp",),
+            plane="horizontal_underground_deep",
+        ),
+        TimeSeriesPoint(
+            name=f"{name} (-0.25 m)",
+            slug=f"{slug}_underground",
+            coords=(*xy, -0.25),
+            variables=tuple(underground_level_variables),
+            depth_variables=("SoilTemp",),
+            plane="horizontal_underground",
+        ),
+        TimeSeriesPoint(
+            name=f"{name} (0.2 m)",
+            slug=f"{slug}_ground",
+            coords=(*xy, 0.2),
+            variables=(
+                *atmosphere_variables,
+                *surface_level_variables,
+            ),
+            plane="horizontal_ground",
+        ),
+        TimeSeriesPoint(
+            name=f"{name} (1.4 m)",
+            slug=f"{slug}_human_height",
+            coords=(*xy, human_height),
+            variables=tuple(ground_level_variables),
+            plane="horizontal_human_height",
+        ),
+        TimeSeriesPoint(
+            name=f"{name} ({mid_height:g} m)",
+            slug=f"{slug}_mid_height",
+            coords=(*xy, mid_height),
+            variables=tuple(atmosphere_variables),
+        ),
     ]
 
-def get_time_series_points_list(scenario: str, variables: list[str]):
-    points = make_horizontal_time_series_points(variables, scenario)
-    return points
 
-def export_time_series_points_list(scenario: str, variables: list[str], output_directory: str = "processed_data"):
-    points = get_time_series_points_list(scenario, variables)
-    save_json_for_scenario(points, output_directory, scenario, "", "timeSeriesPoints")
+def get_canyon_points(scenario: str) -> list[TimeSeriesPoint]:
+    mid_height = get_building_height(scenario) / 2
+
+    return [
+        *get_canyon_side_points("windward", (118.0, 100.0), mid_height),
+        *get_canyon_side_points("leeward", (100.0, 118.0), mid_height),
+    ]
 
 
-# Export time series points
+def get_building_points(scenario: str) -> list[TimeSeriesPoint]:
+    roof_height = get_building_height(scenario)
+    canopy_height = roof_height + 1.0
 
-def export_time_series_points(scenario: str, ds, points, output_directory: str):
+    staggered = scenario.startswith(STAGGERED_SCENARIOS)
+
+    windward = (108.0, 108.0) if staggered else (118.0, 100.0)
+    leeward = (108.0, 108.0) if staggered else (100.0, 118.0)
+
+    return [
+        TimeSeriesPoint(
+            name="Building façade, windward",
+            slug="building_facade_windward",
+            coords=(*windward, human_height),
+            variables=tuple(building_data_variables),
+            orientation="Y",
+        ),
+        TimeSeriesPoint(
+            name="Building façade, leeward",
+            slug="building_facade_leeward",
+            coords=(*leeward, human_height),
+            variables=tuple(building_data_variables),
+            orientation="X",
+        ),
+        TimeSeriesPoint(
+            name=f"Building roof ({roof_height:g} m)",
+            slug="building_roof",
+            coords=(118.0, 118.0, roof_height),
+            variables=tuple(building_data_variables),
+            orientation="Z",
+        ),
+        TimeSeriesPoint(
+            name=f"Building canopy ({canopy_height:g} m)",
+            slug="building_canopy",
+            coords=(118.0, 118.0, canopy_height),
+            variables=tuple(atmosphere_variables),
+            plane="horizontal_building_canopy",
+        ),
+    ]
+
+
+def get_time_series_points(scenario: str) -> list[TimeSeriesPoint]:
+    return [
+        *get_canyon_points(scenario),
+        *get_building_points(scenario),
+    ]
+
+
+def export_time_series_points(
+    scenario: str,
+    ds: xr.Dataset,
+    points: list[TimeSeriesPoint],
+    output_directory: str,
+):
     for point in points:
-        for variable_name in point["v"]:
-            coords = point["c"]
-            is_building_data = "$" in variable_name
-            true_variable_name = variable_name
+        x, y, z = point.coords
 
-            if is_building_data:
-                if coords[0] == 118.0 and coords[1] == 118.0:
-                    true_variable_name = variable_name.replace("$", "Z")
-                elif coords[1] == 118.0:
-                    true_variable_name = variable_name.replace("$", "X")
-                elif coords[0] == 118.0:
-                    true_variable_name = variable_name.replace("$", "Y")
+        for variable in point.variables:
+            print(f"Exporting time series for {variable} at {point.coords}")
 
-                # Both wall orientations have data at the nearest cell (109, 109).
-                if scenario.startswith(STAGGERED_SCENARIOS) and true_variable_name.startswith(("XFac_", "YFac_")):
-                    coords = [108.0, 108.0, human_height]
+            data, true_coords = get_single_time_series_point_for_var_and_coords_dataframe(
+                ds,
+                point.netcdf_variable(variable),
+                point.coords,
+                filter_nan=point.orientation is not None,
+            )
 
-            print(f"Exporting time series for {variable_name} at {coords}")
-            time_series, true_coords = get_single_time_series_point_for_var_and_coords_dataframe(ds, true_variable_name, coords, filter_nan=is_building_data)
             record = {
-                "requested_coords": {"x": coords[0], "y": coords[1], "z": coords[2]},
+                "requested_coords": {"x": x, "y": y, "z": z},
                 "true_coords": true_coords,
-                "data": to_json_compatible(time_series.to_dict(orient="records")),
+                "data": to_json_compatible(data.to_dict(orient="records")),
             }
-            save_json_for_scenario(record, output_directory, scenario, f"{variable_name}/timeSeries", point["s"])
 
-def get_single_time_series_point_for_var_and_coords_dataframe(ds, variable_name: str, coords: list[float], filter_nan: bool = False):
+            save_json_for_scenario(
+                record,
+                output_directory,
+                scenario,
+                f"{variable}/timeSeries",
+                point.slug,
+            )
+
+
+def get_single_time_series_point_for_var_and_coords_dataframe(
+    ds,
+    variable_name: str,
+    coords: Coordinates,
+    filter_nan: bool = False,
+):
     x = coords[0] + 1.0 if coords[0] % 2 != 0 else coords[0]
     y = coords[1] + 1.0 if coords[1] % 2 != 0 else coords[1]
 
@@ -1061,16 +1212,37 @@ def get_single_time_series_point_for_var_and_coords_dataframe(ds, variable_name:
 
     return df, true_coords
 
-def export_depth_series_for_time_series_points(scenario: str, ds, points, output_directory: str):
+def export_depth_series_for_time_series_points(
+    scenario: str,
+    ds: xr.Dataset,
+    points: list[TimeSeriesPoint],
+    output_directory: str,
+):
     for point in points:
-        coords = point["c"]
-        depth_variables = point["d"]
-        for variable_name in depth_variables:
-            print(f"Exporting depth series for {variable_name} at {coords}")
-            record = get_depth_series_for_var_coords_and_time_dataframe(ds, variable_name, coords)
-            save_json_for_scenario(record, output_directory, scenario, f"{variable_name}/depthSeries", point["s"])
+        for variable in point.depth_variables:
+            print(f"Exporting depth series for {variable} at {point.coords}")
 
-def get_depth_series_for_var_coords_and_time_dataframe(ds, variable_name: str, coords: list[float], filter_nan: bool = False):
+            record = get_depth_series_for_var_coords_and_time_dataframe(
+                ds,
+                variable,
+                point.coords,
+            )
+
+            save_json_for_scenario(
+                record,
+                output_directory,
+                scenario,
+                f"{variable}/depthSeries",
+                point.slug,
+            )
+
+
+def get_depth_series_for_var_coords_and_time_dataframe(
+    ds,
+    variable_name: str,
+    coords: Coordinates,
+    filter_nan: bool = False,
+):
     x = coords[0] + 1.0 if coords[0] % 2 != 0 else coords[0]
     y = coords[1] + 1.0 if coords[1] % 2 != 0 else coords[1]
 
@@ -1105,16 +1277,37 @@ def get_depth_series_for_var_coords_and_time_dataframe(ds, variable_name: str, c
     return result
 
 
-def export_depth_temporal_variations_for_time_series_points(scenario: str, ds, points, output_directory: str):
+def export_depth_temporal_variations_for_time_series_points(
+    scenario: str,
+    ds: xr.Dataset,
+    points: list[TimeSeriesPoint],
+    output_directory: str,
+):
     for point in points:
-        coords = point["c"]
-        depth_variables = point["d"]
-        for variable_name in depth_variables:
-            print(f"Exporting depth temporal variations for {variable_name} at {coords}")
-            record = get_depth_temporal_variations_for_var_and_coords_dataframe(ds, variable_name, coords)
-            save_json_for_scenario(record, output_directory, scenario, f"{variable_name}/depthTemporalVariations", point["s"])
+        for variable in point.depth_variables:
+            print(f"Exporting depth temporal variations for {variable} at {point.coords}")
 
-def get_depth_temporal_variations_for_var_and_coords_dataframe(ds, variable_name: str, coords: list[float], filter_nan: bool = False):
+            record = get_depth_temporal_variations_for_var_and_coords_dataframe(
+                ds,
+                variable,
+                point.coords,
+            )
+
+            save_json_for_scenario(
+                record,
+                output_directory,
+                scenario,
+                f"{variable}/depthTemporalVariations",
+                point.slug,
+            )
+
+
+def get_depth_temporal_variations_for_var_and_coords_dataframe(
+    ds,
+    variable_name: str,
+    coords: Coordinates,
+    filter_nan: bool = False,
+):
     x = coords[0] + 1.0 if coords[0] % 2 != 0 else coords[0]
     y = coords[1] + 1.0 if coords[1] % 2 != 0 else coords[1]
 

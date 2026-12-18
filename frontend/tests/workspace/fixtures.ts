@@ -3,23 +3,23 @@ import type { VariableCatalogData } from '@/lib/workspace/variables'
 
 const humanHeight = 1.4000000953674316
 
-export const human: TimeSeriesPoint = {
+export const human = {
   s: 'human',
   n: 'Windward (1.4m)',
   c: [118, 100, humanHeight],
   p: 'horizontal_human_height',
   v: ['T', 'PET'],
   d: []
-}
+} satisfies TimeSeriesPoint
 
-export const underground: TimeSeriesPoint = {
+export const underground = {
   s: 'underground',
   n: 'Windward (-0.25m)',
   c: [118, 100, -0.25],
   p: 'horizontal_underground',
   v: ['SoilTemp'],
   d: ['SoilTemp']
-}
+} satisfies TimeSeriesPoint
 
 export const deep: TimeSeriesPoint = {
   ...underground,

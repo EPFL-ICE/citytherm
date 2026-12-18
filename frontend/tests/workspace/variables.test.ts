@@ -12,7 +12,7 @@ const catalog = new VariableCatalog({
     T: {
       long_name: 'Air Temperature',
       units: '°C',
-      available_at: [0.2, 17],
+      available_at: [0.2, 1.4, 8, 15, 17, 31],
       category_slug: 'atmospheric'
     },
     PET: {
@@ -31,7 +31,7 @@ const catalog = new VariableCatalog({
     wall: {
       long_name: 'Wall',
       units: '',
-      available_at: [0.2],
+      available_at: [0.2, 1.4, 16, 17, 30, 31],
       category_slug: 'other',
       group: 'building_data'
     },
@@ -93,6 +93,67 @@ describe('VariableCatalog', () => {
   it('requires both the point height and membership in its time series list', () => {
     const location: LocationSelection = { mode: 'point', point: point.s }
     expect(catalog.getAvailableSlugs(location, point)).toEqual(new Set(['T', 'surface']))
+  })
+
+  it.each([8, 15])('supports atmospheric variables at %s m', (height) => {
+    const canyon: TimeSeriesPoint = {
+      s: 'urban_canyon_windward_mid_height',
+      n: `Urban canyon, windward (${height} m)`,
+      c: [118, 100, height],
+      p: null,
+      v: ['T'],
+      d: []
+    }
+
+    const location: LocationSelection = {
+      mode: 'point',
+      point: canyon.s
+    }
+
+    expect(catalog.getAvailableSlugs(location, canyon)).toEqual(new Set(['T']))
+  })
+
+  it.each([16, 30])('supports roof variables at %s m', (height) => {
+    const roof: TimeSeriesPoint = {
+      s: 'building_roof',
+      n: `Building roof (${height} m)`,
+      c: [118, 118, height],
+      p: null,
+      v: ['wall'],
+      d: []
+    }
+
+    const location: LocationSelection = {
+      mode: 'point',
+      point: roof.s
+    }
+
+    expect(catalog.getAvailableSlugs(location, roof)).toEqual(new Set(['wall']))
+  })
+
+  it('distinguishes façade and air variables at identical coordinates', () => {
+    const air: TimeSeriesPoint = {
+      s: 'urban_canyon_windward_human_height',
+      n: 'Urban canyon, windward (1.4 m)',
+      c: [118, 100, 1.4],
+      p: 'horizontal_human_height',
+      v: ['T'],
+      d: []
+    }
+
+    const facade: TimeSeriesPoint = {
+      s: 'building_facade_windward',
+      n: 'Building façade, windward',
+      c: [118, 100, 1.4],
+      p: null,
+      v: ['wall'],
+      d: []
+    }
+
+    expect(catalog.getAvailableSlugs({ mode: 'point', point: air.s }, air)).toEqual(new Set(['T']))
+    expect(catalog.getAvailableSlugs({ mode: 'point', point: facade.s }, facade)).toEqual(
+      new Set(['wall'])
+    )
   })
 
   it('uses the depth list independently of the time series list', () => {
