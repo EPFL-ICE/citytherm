@@ -977,6 +977,14 @@ Orientation = Literal["X", "Y", "Z"]
 
 
 @dataclass(frozen=True)
+class SourceZone:
+    """Opposite cell centers of a rectangular surface, inclusive, in metres."""
+
+    start: Coordinates
+    end: Coordinates
+
+
+@dataclass(frozen=True)
 class TimeSeriesPoint:
     name: str
     slug: str
@@ -985,6 +993,7 @@ class TimeSeriesPoint:
     plane: str | None = None
     depth_variables: tuple[str, ...] = ()
     orientation: Orientation | None = None
+    source_zone: SourceZone | None = None
 
     def netcdf_variable(self, variable: str) -> str:
         if self.orientation is None:
@@ -1068,9 +1077,18 @@ def get_building_points(scenario: str) -> list[TimeSeriesPoint]:
     canopy_height = roof_height + 1.0
 
     staggered = scenario.startswith(STAGGERED_SCENARIOS)
+    wide_canyon = scenario.startswith(("S1_2_", "S6_5_"))
 
     windward = (108.0, 108.0) if staggered else (118.0, 100.0)
     leeward = (108.0, 108.0) if staggered else (100.0, 118.0)
+
+    # First and last grid cell centers of the building footprint.
+    building_start = 115.0 if wide_canyon else 109.0
+    building_end = 133.0 if wide_canyon else 127.0
+
+    wall_bottom = 0.2
+    wall_top = roof_height - 1.0
+    roof_surface = roof_height + 1.0
 
     return [
         TimeSeriesPoint(
@@ -1079,6 +1097,10 @@ def get_building_points(scenario: str) -> list[TimeSeriesPoint]:
             coords=(*windward, human_height),
             variables=tuple(facade_variables),
             orientation="Y",
+            source_zone=SourceZone(
+                start=(building_start, building_start, wall_bottom),
+                end=(building_start, building_end, wall_top),
+            ),
         ),
         TimeSeriesPoint(
             name="Building façade, leeward",
@@ -1086,6 +1108,10 @@ def get_building_points(scenario: str) -> list[TimeSeriesPoint]:
             coords=(*leeward, human_height),
             variables=tuple(facade_variables),
             orientation="X",
+            source_zone=SourceZone(
+                start=(building_start, building_start, wall_bottom),
+                end=(building_end, building_start, wall_top),
+            ),
         ),
         TimeSeriesPoint(
             name=f"Building roof ({roof_height:g} m)",
@@ -1093,6 +1119,10 @@ def get_building_points(scenario: str) -> list[TimeSeriesPoint]:
             coords=(118.0, 118.0, roof_height),
             variables=tuple(roof_variables),
             orientation="Z",
+            source_zone=SourceZone(
+                start=(building_start, building_start, roof_surface),
+                end=(building_end, building_end, roof_surface),
+            ),
         ),
         TimeSeriesPoint(
             name=f"Building canopy ({canopy_height:g} m)",
@@ -1123,18 +1153,32 @@ def export_time_series_points(
         for variable in point.variables:
             print(f"Exporting time series for {variable} at {point.coords}")
 
-            data, true_coords = get_single_time_series_point_for_var_and_coords_dataframe(
-                ds,
-                point.netcdf_variable(variable),
-                point.coords,
-                filter_nan=point.orientation is not None,
-            )
+            variable_name = point.netcdf_variable(variable)
+            record = {"requested_coords": {"x": x, "y": y, "z": z}}
 
-            record = {
-                "requested_coords": {"x": x, "y": y, "z": z},
-                "true_coords": true_coords,
-                "data": to_json_compatible(data.to_dict(orient="records")),
-            }
+            if point.source_zone is not None:
+                try:
+                    series = get_zone_time_series(ds, variable_name, point.source_zone)
+                except (KeyError, ValueError) as error:
+                    raise ValueError(
+                        f"Failed to extract {variable_name} in {scenario} "
+                        f"for {point.source_zone}: {error}"
+                    ) from error
+
+                data = pd.DataFrame({
+                    "t": series["Time"].dt.strftime("%H:%M:%S").values,
+                    "v": series.values,
+                })
+            else:
+                data, true_coords = get_single_time_series_point_for_var_and_coords_dataframe(
+                    ds,
+                    variable_name,
+                    point.coords,
+                    filter_nan=point.orientation is not None,
+                )
+                record["true_coords"] = true_coords
+
+            record["data"] = to_json_compatible(data.to_dict(orient="records"))
 
             save_json_for_scenario(
                 record,
@@ -1143,6 +1187,58 @@ def export_time_series_points(
                 f"{variable}/timeSeries",
                 point.slug,
             )
+
+
+def get_zone_time_series(
+    ds: xr.Dataset,
+    variable_name: str,
+    zone: SourceZone,
+) -> xr.DataArray:
+    """Average a rectangular surface over space, preserving time."""
+    dimensions = (x_coords_name, y_coords_name, "GridsK")
+    cell_sizes = {"GridsI": "SizeDX", "GridsJ": "SizeDY", "GridsK": "SizeDZ"}
+
+    selection: dict[str, int | slice] = {}
+    surface_dimensions = []
+    for dim, start, end in zip(dimensions, zone.start, zone.end, strict=True):
+        lower, upper = sorted((start, end))
+
+        # Allow for floating-point precision in NetCDF coordinates.
+        first, last = ds.indexes[dim].get_indexer(
+            [lower, upper], method="nearest", tolerance=1e-5
+        )
+        if first == -1 or last == -1:
+            raise ValueError(
+                f"Zone bounds {lower}, {upper} do not match grid coordinates along {dim}"
+            )
+
+        if first == last:
+            selection[dim] = first
+        else:
+            selection[dim] = slice(first, last + 1)
+            surface_dimensions.append(dim)
+
+    if len(surface_dimensions) != 2:
+        raise ValueError(f"Expected a rectangular surface, got {zone}")
+
+    surface = ds[variable_name].isel(selection).load()
+    if not np.isfinite(surface.values).all():
+        raise ValueError(f"Missing or invalid values in {variable_name} for {zone}")
+
+    def get_cell_width(dim: str) -> xr.DataArray:
+        widths = xr.DataArray(
+            ds.attrs[cell_sizes[dim]],
+            dims=(dim,),
+            coords={dim: ds[dim]},
+        )
+        return widths.isel({dim: selection[dim]})
+
+    dim_a, dim_b = surface_dimensions
+    cell_areas = get_cell_width(dim_a) * get_cell_width(dim_b)
+    if not np.isfinite(cell_areas.values).all() or (cell_areas <= 0).any():
+        raise ValueError(f"Invalid cell areas for {zone}")
+
+    return surface.weighted(cell_areas).mean(dim=surface_dimensions)
 
 
 def get_single_time_series_point_for_var_and_coords_dataframe(
