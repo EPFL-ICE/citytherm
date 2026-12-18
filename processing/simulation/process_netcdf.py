@@ -9,6 +9,10 @@ import numpy as np
 import math
 
 human_height = 1.4000000953674316
+STAGGERED_SCENARIOS = ("S1_3_", "S6_1_", "S6_2_")
+
+def get_building_height(scenario: str) -> float:
+    return 30.0 if scenario.startswith(("S1_1_", "S6_6_")) else 16.0
 
 variable_categories = {
     "heat_fluxes": {
@@ -901,9 +905,7 @@ def slice_yz_plane_at_x(df, x_value):
     return df[df["x"] == x_value]
 
 def get_plane_slicers_for_scenario(scenario: str):
-    building_canopy_anomalies_per_scenario = {
-        "S1_1_Tall_Canyon_Scenario": 31.0,
-    }
+    canopy_height = get_building_height(scenario) + 1.0
 
     mid_building_x_per_scenario = {
         "S1_2_Wide_Canyon": 73.0,
@@ -920,7 +922,7 @@ def get_plane_slicers_for_scenario(scenario: str):
         },
         {
             "slug": "horizontal_building_canopy",
-            "slicer": lambda df: slice_xy_plane_at_z(df, building_canopy_anomalies_per_scenario.get(scenario, 17.0)),
+            "slicer": lambda df: slice_xy_plane_at_z(df, canopy_height),
         },
         {
             "slug": "vertical_mid_canyon",
@@ -977,7 +979,7 @@ def make_time_series_point(name: str, slug: str, coords: list[float], available_
     }
 
 def make_horizontal_time_series_points(variable_names: list[str], scenario_name: str):
-    building_roof_height = 31.0 if scenario_name == "S1_1_Tall_Canyon_Scenario" else 17.0
+    canopy_height = get_building_height(scenario_name) + 1.0
 
     return [
         make_time_series_point("Urban canyon, windward (-1.25m)", "urban_canyon_windward_underground_deep", [118.0, 100.0, -1.25], list(filter(lambda var: (var in underground_level_variables), variable_names)), underground_level_variables, "horizontal_underground_deep"),
@@ -988,7 +990,7 @@ def make_horizontal_time_series_points(variable_names: list[str], scenario_name:
         make_time_series_point("Urban canyon, leeward (0.2m)", "urban_canyon_leeward_ground", [100.0, 118.0, 0.2], list(filter(lambda var: (var not in building_data_variables and var not in underground_level_variables), variable_names)), [], "horizontal_ground"),
         make_time_series_point("Urban canyon, windward (1.4m)", "urban_canyon_windward_human_height", [118.0, 100.0, human_height], list(filter(lambda var: (var not in surface_level_variables and var not in underground_level_variables), variable_names)), [], "horizontal_human_height"),
         make_time_series_point("Urban canyon, leeward (1.4m)", "urban_canyon_leeward_human_height", [100.0, 118.0, human_height], list(filter(lambda var: (var not in surface_level_variables and var not in underground_level_variables), variable_names)), [], "horizontal_human_height"),
-        make_time_series_point(f"Building roof ({building_roof_height}m)", "building_roof", [118.0, 118.0, building_roof_height], list(filter(lambda var: (var not in surface_level_variables and var not in underground_level_variables), variable_names)), [], "horizontal_building_canopy"),
+        make_time_series_point(f"Building roof ({canopy_height}m)", "building_roof", [118.0, 118.0, canopy_height], list(filter(lambda var: (var not in surface_level_variables and var not in underground_level_variables), variable_names)), [], "horizontal_building_canopy"),
     ]
 
 def get_time_series_points_list(scenario: str, variables: list[str]):
@@ -1004,10 +1006,8 @@ def export_time_series_points_list(scenario: str, variables: list[str], output_d
 
 def export_time_series_points(scenario: str, ds, points, output_directory: str):
     for point in points:
-        coords = point["c"]
-        variable_names = point["v"]
-        for variable_name in variable_names:
-            print(f"Exporting time series for {variable_name} at {coords}")
+        for variable_name in point["v"]:
+            coords = point["c"]
             is_building_data = "$" in variable_name
             true_variable_name = variable_name
 
@@ -1019,6 +1019,11 @@ def export_time_series_points(scenario: str, ds, points, output_directory: str):
                 elif coords[0] == 118.0:
                     true_variable_name = variable_name.replace("$", "Y")
 
+                # Both wall orientations have data at the nearest cell (109, 109).
+                if scenario.startswith(STAGGERED_SCENARIOS) and true_variable_name.startswith(("XFac_", "YFac_")):
+                    coords = [108.0, 108.0, human_height]
+
+            print(f"Exporting time series for {variable_name} at {coords}")
             time_series, true_coords = get_single_time_series_point_for_var_and_coords_dataframe(ds, true_variable_name, coords, filter_nan=is_building_data)
             record = {
                 "requested_coords": {"x": coords[0], "y": coords[1], "z": coords[2]},
@@ -1047,7 +1052,7 @@ def get_single_time_series_point_for_var_and_coords_dataframe(ds, variable_name:
     true_coords = {
         "x": float(point_data[x_coords_name].values),
         "y": float(point_data[y_coords_name].values),
-        "z": float(point_data["GridsK"].values) if "GridsK" in point_data else None,
+        "z": float(point_data["GridsK"].values) if "GridsK" in point_data.coords else None,
     }
 
     df = point_data.to_dataframe().reset_index().rename(columns={variable_name: "v"}).drop(columns=columns_to_drop)

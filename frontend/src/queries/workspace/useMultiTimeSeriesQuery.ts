@@ -5,7 +5,10 @@ import { useQuery } from '@pinia/colada'
 import { toValue, type MaybeRefOrGetter } from 'vue'
 
 export class TimeSeriesLoadError extends Error {
-  constructor(readonly scenario: ScenarioSlug, readonly cause: unknown) {
+  constructor(
+    readonly scenario: ScenarioSlug,
+    readonly cause: unknown
+  ) {
     super(`Could not load time series for ${scenario}.`)
   }
 }

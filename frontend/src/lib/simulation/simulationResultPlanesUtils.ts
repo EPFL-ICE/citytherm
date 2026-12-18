@@ -27,14 +27,14 @@ export type SimulationPlanePresetsMap = Record<SimulationPlanePreset, Simulation
 export function getSimulationPresetsForScenarioSlug(
   scenarioSlug: string = 'S0'
 ): SimulationPlanePresetsMap {
-  const buildingCanopyHeight = scenarioSlug.includes('S1_1') ? 30 : 16
+  const buildingHeight = ['S1_1', 'S6_6'].includes(scenarioSlug) ? 30 : 16
   const midBuildingZ = scenarioSlug.includes('S1_2') ? 25 : 19
 
-  return getSimulationPlanePresetsForParameters(buildingCanopyHeight, midBuildingZ)
+  return getSimulationPlanePresetsForParameters(buildingHeight, midBuildingZ)
 }
 
 export function getSimulationPlanePresetsForParameters(
-  buildingCanopyHeight: number,
+  buildingHeight: number,
   midBuildingX: number
 ): SimulationPlanePresetsMap {
   return {
@@ -72,11 +72,11 @@ export function getSimulationPlanePresetsForParameters(
     },
     horizontal_building_canopy: {
       slug: 'horizontal_building_canopy',
-      name: `Horizontal - Building Canopy (${buildingCanopyHeight + 1} m)`,
+      name: `Horizontal - Building Canopy (${buildingHeight + 1} m)`,
       description: `A horizontal plane at the top of the buildings.`,
       plane: {
         rotation: { x: -Math.PI / 2 },
-        position: { x: 0, y: buildingCanopyHeight + 1, z: 0 }
+        position: { x: 0, y: buildingHeight + 1, z: 0 }
       }
     },
     vertical_mid_canyon_underground: {

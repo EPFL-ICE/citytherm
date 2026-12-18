@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Workspace } from '@/composables/useWorkspace'
-import { getPlotTitle } from '@/lib/workspace/plots'
+import { getPlotSummary, plotTypes } from '@/lib/workspace/plots'
 import { useScenariosQuery } from '@/queries/workspace/useScenariosQuery'
 import { useVariablesQuery } from '@/queries/workspace/useVariablesQuery'
 import { computed } from 'vue'
@@ -15,14 +15,18 @@ const { data: scenarioCatalog } = useScenariosQuery()
 const variablesQuery = useVariablesQuery()
 
 const selection = computed(() => workspace.scenarios)
-const title = computed(() =>
-  getPlotTitle(workspace, (slug) => scenarioCatalog.value?.getId(slug) ?? slug)
-)
+const summary = computed(() => {
+  const scenarios = scenarioCatalog.value
+  const variables = variablesQuery.data.value
+  if (!scenarios || !variables) return plotTypes[workspace.plotType]
+
+  return getPlotSummary(workspace, scenarios, variables)
+})
 </script>
 
 <template>
   <div class="workspace-plots">
-    <h2 class="mb-6">{{ title }}</h2>
+    <h2 class="mb-6">{{ summary }}</h2>
 
     <v-empty-state v-if="!workspace.mainScenario" title="Select at least one scenario" />
     <v-progress-linear v-else-if="variablesQuery.isLoading.value" indeterminate />

@@ -10,7 +10,6 @@ import {
   useSimulationResultTimeSeriesDepthStore,
   type TimeSeriesDepthData
 } from '@/stores/simulation/simulationResultTimeSeriesDepth'
-import { over } from 'lodash'
 
 const props = defineProps<{
   scenario: string

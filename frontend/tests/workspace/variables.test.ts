@@ -68,6 +68,17 @@ describe('VariableCatalog', () => {
     expect(catalog.getLabel('surface')).toBe('Surface')
   })
 
+  it('collapses only complete multi-variable groups in catalog order', () => {
+    expect(catalog.collapseVariableNamesIntoFullGroups(['soil', 'T', 'wall', 'surface'])).toEqual([
+      'Air Temperature',
+      'Other'
+    ])
+    expect(catalog.collapseVariableNamesIntoFullGroups(['soil', 'surface'])).toEqual([
+      'Surface',
+      'Soil Temperature'
+    ])
+  })
+
   it.each(['unknown', 'toString'])('handles unknown slug %s', (slug) => {
     expect(catalog.getLabel(slug)).toBe(slug)
     expect(catalog.isAvailable(slug, ground, null)).toBe(false)

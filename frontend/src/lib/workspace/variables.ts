@@ -72,11 +72,29 @@ export class VariableCatalog {
       }))
   }
 
-  getLabel(slug: VariableSlug): string {
-    const variable = this.variables.get(slug)
-    if (!variable) return slug
+  getName(slug: VariableSlug): string {
+    return this.variables.get(slug)?.long_name ?? slug
+  }
 
-    return variable.units ? `${variable.long_name} (${variable.units})` : variable.long_name
+  getLabel(slug: VariableSlug): string {
+    const name = this.getName(slug)
+    const units = this.variables.get(slug)?.units
+
+    return units ? `${name} (${units})` : name
+  }
+
+  collapseVariableNamesIntoFullGroups(slugs: VariableSlug[]): string[] {
+    const selected = new Set(slugs)
+
+    return this.categories.flatMap(({ name, variables }) => {
+      const checked = variables.filter((slug) => selected.has(slug))
+
+      if (variables.length > 1 && checked.length === variables.length) {
+        return [name]
+      }
+
+      return checked.map((slug) => this.getName(slug))
+    })
   }
 
   isAvailable(

@@ -1,6 +1,17 @@
+import { getSimulationPresetsForScenarioSlug } from '@/lib/simulation/simulationResultPlanesUtils'
 import { getDepthProfilePoints, resolvePoint } from '@/lib/workspace/locations'
 import { describe, expect, it } from 'vitest'
 import { deep, human, leeward, points, underground } from './fixtures'
+
+it.each([
+  ['S0', 17],
+  ['S1_1', 31],
+  ['S6_6', 31]
+] as const)('places the canopy plane one metre above the roof for %s', (scenario, height) => {
+  const canopy = getSimulationPresetsForScenarioSlug(scenario).horizontal_building_canopy
+  expect(canopy.plane.position.y).toBe(height)
+  expect(canopy.name).toContain(`(${height} m)`)
+})
 
 describe('resolvePoint', () => {
   it('prefers an explicit selection over the plane', () => {
