@@ -4,13 +4,22 @@ import { describe, expect, it } from 'vitest'
 
 const catalog = new VariableCatalog({
   categories: {
-    other: { name: 'Other', variables: ['surface', 'wall', 'soil'] },
-    comfort: { name: 'Comfort', variables: ['PET'] },
-    atmospheric: { name: 'Atmospheric', variables: ['T'] }
+    comfort: { name: 'Thermal comfort', variables: ['PET'] },
+    atmospheric: { name: 'Atmosphere', variables: ['T'] },
+    ground_surface: { name: 'Ground surface', variables: ['surface'] },
+    facade: {
+      name: 'Building façade (façade average)',
+      variables: ['$Fac_WallTempNode1Outside']
+    },
+    roof: {
+      name: 'Roof surface (roof average)',
+      variables: ['ZFac_WallTempNode1Outside']
+    },
+    soil: { name: 'Soil', variables: ['soil'] }
   },
   variables: {
     T: {
-      long_name: 'Air Temperature',
+      long_name: 'Air temperature',
       units: '°C',
       available_at: [0.2, 1.4, 8, 15, 17, 31],
       category_slug: 'atmospheric'
@@ -25,21 +34,28 @@ const catalog = new VariableCatalog({
       long_name: 'Surface',
       units: '',
       available_at: [0.2],
-      category_slug: 'other',
+      category_slug: 'ground_surface',
       group: 'surface_level'
     },
-    wall: {
-      long_name: 'Wall',
-      units: '',
-      available_at: [0.2, 1.4, 16, 17, 30, 31],
-      category_slug: 'other',
+    $Fac_WallTempNode1Outside: {
+      long_name: 'Façade surface temperature',
+      units: '°C',
+      available_at: [1.4, 16, 17, 30, 31],
+      category_slug: 'facade',
+      group: 'building_data'
+    },
+    ZFac_WallTempNode1Outside: {
+      long_name: 'Roof surface temperature',
+      units: '°C',
+      available_at: [1.4, 16, 17, 30, 31],
+      category_slug: 'roof',
       group: 'building_data'
     },
     soil: {
-      long_name: 'Soil Temperature',
+      long_name: 'Soil temperature',
       units: '°C',
       available_at: [-0.25],
-      category_slug: 'other'
+      category_slug: 'soil'
     }
   }
 })
@@ -55,28 +71,64 @@ const point: TimeSeriesPoint = {
 }
 
 describe('VariableCatalog', () => {
-  it('orders and renames known categories and keeps additional categories last', () => {
-    expect(catalog.categories).toEqual([
-      { slug: 'atmospheric', name: 'Atmosphere', variables: ['T'] },
-      { slug: 'comfort', name: 'Thermal comfort', variables: ['PET'] },
-      { slug: 'other', name: 'Other', variables: ['surface', 'wall', 'soil'] }
+  it('preserves category names and order from the exporter', () => {
+    expect(catalog.categories.map((category) => category.name)).toEqual([
+      'Thermal comfort',
+      'Atmosphere',
+      'Ground surface',
+      'Building façade (façade average)',
+      'Roof surface (roof average)',
+      'Soil'
     ])
   })
 
   it('adds units only when present', () => {
-    expect(catalog.getLabel('T')).toBe('Air Temperature (°C)')
+    expect(catalog.getLabel('T')).toBe('Air temperature (°C)')
     expect(catalog.getLabel('surface')).toBe('Surface')
   })
 
-  it('collapses only complete multi-variable groups in catalog order', () => {
-    expect(catalog.collapseVariableNamesIntoFullGroups(['soil', 'T', 'wall', 'surface'])).toEqual([
-      'Air Temperature',
-      'Other'
+  it('distinguishes façade and roof labels', () => {
+    expect(catalog.getLabel('$Fac_WallTempNode1Outside')).toBe('Façade surface temperature (°C)')
+    expect(catalog.getLabel('ZFac_WallTempNode1Outside')).toBe('Roof surface temperature (°C)')
+  })
+
+  it('keeps single-variable names in catalog order without units', () => {
+    expect(
+      catalog.collapseVariableNamesIntoFullGroups(['soil', 'T'], new Set(['T', 'soil']))
+    ).toEqual(['Air temperature', 'Soil temperature'])
+  })
+
+  it('collapses all available SW variables into one group', () => {
+    const air = ['QSWDir', 'QSWDiff', 'QSWRefl']
+    const surface = ['QSWDirHor', 'QSWDiffHor', 'QSWReflRecHor']
+    const variables = [...air, ...surface]
+
+    const swCatalog = new VariableCatalog({
+      categories: {
+        sw_radiation: { name: 'SW radiation', variables }
+      },
+      variables: Object.fromEntries(
+        variables.map((slug) => [
+          slug,
+          {
+            long_name: slug,
+            units: 'W/m²',
+            available_at: [],
+            category_slug: 'sw_radiation'
+          }
+        ])
+      )
+    })
+
+    expect(swCatalog.collapseVariableNamesIntoFullGroups(air, new Set(air))).toEqual([
+      'SW radiation'
     ])
-    expect(catalog.collapseVariableNamesIntoFullGroups(['soil', 'surface'])).toEqual([
-      'Surface',
-      'Soil Temperature'
+    expect(swCatalog.collapseVariableNamesIntoFullGroups(surface, new Set(surface))).toEqual([
+      'SW radiation'
     ])
+    expect(
+      swCatalog.collapseVariableNamesIntoFullGroups(['QSWDir', 'QSWDiff'], new Set(air))
+    ).toEqual(['QSWDir', 'QSWDiff'])
   })
 
   it.each(['unknown', 'toString'])('handles unknown slug %s', (slug) => {
@@ -119,7 +171,7 @@ describe('VariableCatalog', () => {
       n: `Building roof (${height} m)`,
       c: [118, 118, height],
       p: null,
-      v: ['wall'],
+      v: ['ZFac_WallTempNode1Outside'],
       d: []
     }
 
@@ -128,7 +180,9 @@ describe('VariableCatalog', () => {
       point: roof.s
     }
 
-    expect(catalog.getAvailableSlugs(location, roof)).toEqual(new Set(['wall']))
+    expect(catalog.getAvailableSlugs(location, roof)).toEqual(
+      new Set(['ZFac_WallTempNode1Outside'])
+    )
   })
 
   it('distinguishes façade and air variables at identical coordinates', () => {
@@ -146,13 +200,13 @@ describe('VariableCatalog', () => {
       n: 'Building façade, windward',
       c: [118, 100, 1.4],
       p: null,
-      v: ['wall'],
+      v: ['$Fac_WallTempNode1Outside'],
       d: []
     }
 
     expect(catalog.getAvailableSlugs({ mode: 'point', point: air.s }, air)).toEqual(new Set(['T']))
     expect(catalog.getAvailableSlugs({ mode: 'point', point: facade.s }, facade)).toEqual(
-      new Set(['wall'])
+      new Set(['$Fac_WallTempNode1Outside'])
     )
   })
 

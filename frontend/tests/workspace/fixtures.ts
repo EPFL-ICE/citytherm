@@ -42,11 +42,11 @@ export const catalogData: VariableCatalogData = {
   categories: {
     atmospheric: { name: 'Atmosphere', variables: ['T'] },
     comfort: { name: 'Thermal comfort', variables: ['PET'] },
-    ground_parameter: { name: 'Ground', variables: ['SoilTemp'] }
+    soil: { name: 'Soil', variables: ['SoilTemp'] }
   },
   variables: {
     T: {
-      long_name: 'Air Temperature',
+      long_name: 'Air temperature',
       units: '°C',
       available_at: [0.2, humanHeight],
       category_slug: 'atmospheric'
@@ -58,10 +58,10 @@ export const catalogData: VariableCatalogData = {
       category_slug: 'comfort'
     },
     SoilTemp: {
-      long_name: 'Soil Temperature',
+      long_name: 'Soil temperature',
       units: '°C',
       available_at: [-0.25, -1.25],
-      category_slug: 'ground_parameter'
+      category_slug: 'soil'
     }
   }
 }

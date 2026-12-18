@@ -49,7 +49,10 @@ export function getPlotSummary(
     workspace.locationMode === 'plane'
       ? timeSlots.find((slot) => slot.timeSlug === workspace.time)?.label
       : undefined
-  const names = variables.collapseVariableNamesIntoFullGroups(workspace.variables)
+  const names = variables.collapseVariableNamesIntoFullGroups(
+    workspace.variables,
+    workspace.availableVariables
+  )
 
   return [
     plotType,

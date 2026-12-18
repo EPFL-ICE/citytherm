@@ -22,37 +22,8 @@ export interface VariableCatalogData {
   variables: Record<VariableSlug, VariableAttributes>
 }
 
-export interface CatalogCategory {
+export interface CatalogCategory extends VariableCategory {
   slug: VariableCategorySlug
-  name: string
-  variables: VariableSlug[]
-}
-
-const categoryNames: Record<VariableCategorySlug, string> = {
-  atmospheric: 'Atmosphere',
-  comfort: 'Thermal comfort',
-  sw_radiation: 'SW radiation',
-  sw_radiation_horizontal: 'SW radiation (horizontal)'
-}
-
-const categoryOrder = [
-  'atmospheric',
-  'comfort',
-  'sw_radiation',
-  'sw_radiation_horizontal',
-  'lw_radiation',
-  'parameters',
-  'heat_fluxes',
-  'facade_wall_temp',
-  'facade_sw',
-  'facade_lw',
-  'facade_conv_heat_transfer_coeff',
-  'ground_parameter'
-]
-
-function categoryRank(slug: VariableCategorySlug): number {
-  const index = categoryOrder.indexOf(slug)
-  return index === -1 ? categoryOrder.length : index
 }
 
 export class VariableCatalog {
@@ -63,13 +34,10 @@ export class VariableCatalog {
   constructor(data: VariableCatalogData) {
     this.variables = new Map(Object.entries(data.variables))
 
-    this.categories = Object.entries(data.categories)
-      .sort(([a], [b]) => categoryRank(a) - categoryRank(b))
-      .map(([slug, category]) => ({
-        slug,
-        name: categoryNames[slug] ?? category.name,
-        variables: category.variables
-      }))
+    this.categories = Object.entries(data.categories).map(([slug, category]) => ({
+      slug,
+      ...category
+    }))
   }
 
   getName(slug: VariableSlug): string {
@@ -83,13 +51,17 @@ export class VariableCatalog {
     return units ? `${name} (${units})` : name
   }
 
-  collapseVariableNamesIntoFullGroups(slugs: VariableSlug[]): string[] {
+  collapseVariableNamesIntoFullGroups(
+    slugs: VariableSlug[],
+    available: ReadonlySet<VariableSlug>
+  ): string[] {
     const selected = new Set(slugs)
 
     return this.categories.flatMap(({ name, variables }) => {
-      const checked = variables.filter((slug) => selected.has(slug))
+      const enabled = variables.filter((slug) => available.has(slug))
+      const checked = enabled.filter((slug) => selected.has(slug))
 
-      if (variables.length > 1 && checked.length === variables.length) {
+      if (enabled.length > 1 && checked.length === enabled.length) {
         return [name]
       }
 

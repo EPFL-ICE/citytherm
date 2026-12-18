@@ -123,15 +123,11 @@ export interface SimulationPlaneAvailableTimeSlot {
   timeSlug: string
 }
 
-export function getSimulationPlaneAvailableTimeSlots() {
-  return [
-    { label: '00:00', timeSlug: 'time_0' },
-    { label: '04:00', timeSlug: 'time_4' },
-    { label: '08:00', timeSlug: 'time_8' },
-    { label: '12:00', timeSlug: 'time_12' },
-    { label: '16:00', timeSlug: 'time_16' },
-    { label: '20:00', timeSlug: 'time_20' }
-  ]
+export function getSimulationPlaneAvailableTimeSlots(): SimulationPlaneAvailableTimeSlot[] {
+  return Array.from({ length: 24 }, (_, hour) => ({
+    label: `${String(hour).padStart(2, '0')}:00`,
+    timeSlug: `time_${hour}`
+  }))
 }
 
 export function getPlaneAvailableHeightLevels(plane: SimulationPlanePreset): number[] {

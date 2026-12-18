@@ -12,143 +12,129 @@ import math
 
 human_height = 1.4000000953674316
 STAGGERED_SCENARIOS = ("S1_3_", "S6_1_", "S6_2_")
+PLANE_HOURS = range(24)  # Exclude the final 23:59:58 sample.
 
 def get_building_height(scenario: str) -> float:
     return 30.0 if scenario.startswith(("S1_1_", "S6_6_")) else 16.0
 
-variable_categories = {
-    "heat_fluxes": {
-        "name": "Heat Fluxes",
-        "variables": [
-            "SensHeatFlux",
-            "LatentHeatFlux",
-            "SoilHeatFlux",
-        ]
-    },
-    "sw_radiation": {
-        "name": "SW Radiation",
-        "variables": [
-            "QSWDir",
-            "QSWDiff",
-            "QSWRefl",
-        ]
-    },
-    "sw_radiation_horizontal": {
-        "name": "SW Radiation",
-        "variables": [
-            "QSWDirHor",
-            "QSWDiffHor",
-            "QSWReflRecHor",
-        ]
-    },
-    "lw_radiation": {
-        "name": "LW Radiation",
-        "variables": [
-            "QLWEmit",
-            "QLWBudget",
-            "QLWSumAllFluxes",
-        ]
-    },
-    "comfort": {
-        "name": "Comfort",
-        "variables": [
-            "UTCI",
-            "PET",
-        ]
-    },
-    "atmospheric": {
-        "name": "Atmospheric Data",
-        "variables": [
-            "T",
-            "RelHum",
-            "SpecHum",
-            "WindSpd",
-            "TMRT",
-        ]
-    },
-    "facade_sw": {
-        "name": "SW Radiation (Façade)",
-        "variables": [
-            "$Fac_WallSystemSWReceived",
-            "$Fac_WallSystemSWDirAbsorbed",
-            "$Fac_WallSystemSWReflected",
-        ]
-    },
-    "facade_lw": {
-        "name": "LW Radiation (Façade)",
-        "variables": [
-            "$Fac_WallSystemLWEmitted",
-            "$Fac_WallSystemLWIncoming",
-            "$Fac_WallSystemLWEnergyBalance",
-        ]
-    },
-    "facade_wall_temp": {
-        "name": "Wall Temperature",
-        "variables": [
-            "$Fac_WallTempNode1Outside",
-        ]
-    },
-    "facade_conv_heat_transfer_coeff": {
-        "name": "Convective Heat Transfer Coefficient",
-        "variables": [
-            "$Fac_WallSystemSHTransCoeffOutside",
-        ]
-    },
-    "ground_parameter": {
-        "name": "Ground Parameter",
-        "variables": [
-            "SoilTemp",
-        ]
-    },
-    "parameters": {
-        "name": "Parameters",
-        "variables": [
-            "TSurf",
-            "QSurf",
-            "UVSurf",
-        ]
-    },
+
+@dataclass(frozen=True)
+class VariableCategory:
+    name: str
+    variables: dict[str, str]
+
+
+def get_building_variables(prefix: str, surface: str) -> dict[str, str]:
+    return {
+        f"{prefix}_WallTempNode1Outside": f"{surface.capitalize()} surface temperature",
+        f"{prefix}_WallSystemLWIncoming": f"Incoming LW radiation, {surface}",
+        f"{prefix}_WallSystemLWEmitted": f"Outgoing LW radiation, {surface}",
+        f"{prefix}_WallSystemLWEnergyBalance": f"Net LW radiation, {surface}",
+        f"{prefix}_WallSystemSWReceived": f"Received SW radiation, {surface}",
+        f"{prefix}_WallSystemSWDirAbsorbed": f"Absorbed SW radiation, {surface}",
+        f"{prefix}_WallSystemSWReflected": f"Reflected SW radiation, {surface}",
+        f"{prefix}_WallSystemSHTransCoeffOutside":
+            f"Convective heat transfer coefficient, {surface}",
+    }
+
+
+sw_radiation_variables = {
+    "QSWDir": "Direct SW radiation",
+    "QSWDiff": "Diffuse SW radiation",
+    "QSWRefl": "Reflected SW radiation",
 }
 
-atmosphere_variables = variable_categories["atmospheric"]["variables"]
+ground_sw_radiation_variables = {
+    "QSWDirHor": "Direct SW radiation, ground",
+    "QSWDiffHor": "Diffuse SW radiation, ground",
+    "QSWReflRecHor": "Reflected SW radiation received, ground",
+}
 
-underground_level_variables = [
-    "SoilTemp",
-]
+
+variable_categories = {
+    "atmospheric": VariableCategory(
+        name="Atmosphere",
+        variables={
+            "T": "Air temperature",
+            "RelHum": "Relative humidity",
+            "SpecHum": "Specific humidity",
+            "WindSpd": "Wind speed",
+            "TMRT": "Mean radiant temperature",
+        },
+    ),
+    "comfort": VariableCategory(
+        name="Thermal comfort",
+        variables={
+            "UTCI": "UTCI",
+            "PET": "PET",
+        },
+    ),
+    "sw_radiation": VariableCategory(
+        name="SW radiation",
+        variables={
+            **sw_radiation_variables,
+            **ground_sw_radiation_variables,
+        },
+    ),
+    "lw_radiation": VariableCategory(
+        name="LW radiation",
+        variables={
+            "QLWSumAllFluxes": "Incoming LW radiation",
+            "QLWEmit": "Outgoing LW radiation",
+            "QLWBudget": "Net LW radiation",
+        },
+    ),
+    "ground_surface": VariableCategory(
+        name="Ground surface",
+        variables={
+            "TSurf": "Ground surface temperature",
+            "QSurf": "Specific humidity at the surface",
+            "UVSurf": "Wind speed above the surface",
+        },
+    ),
+    "heat_fluxes": VariableCategory(
+        name="Surface heat fluxes",
+        variables={
+            "SensHeatFlux": "Sensible heat flux",
+            "LatentHeatFlux": "Latent heat flux",
+            "SoilHeatFlux": "Ground heat flux",
+        },
+    ),
+    "facade": VariableCategory(
+        name="Building façade (façade average)",
+        variables=get_building_variables("$Fac", "façade"),
+    ),
+    "roof": VariableCategory(
+        name="Roof surface (roof average)",
+        variables=get_building_variables("ZFac", "roof"),
+    ),
+    "soil": VariableCategory(
+        name="Soil",
+        variables={
+            "SoilTemp": "Soil temperature",
+        },
+    ),
+}
+
+atmosphere_variables = list(variable_categories["atmospheric"].variables)
+underground_level_variables = list(variable_categories["soil"].variables)
 
 ground_level_variables = [
     *atmosphere_variables,
-    "QSWDir",
-    "QSWDiff",
-    "QSWRefl",
-    "UTCI",
-    "PET",
+    *sw_radiation_variables,
+    *variable_categories["comfort"].variables,
 ]
+
 surface_level_variables = [
-    "TSurf",
-    "QSurf",
-    "UVSurf",
-    "SensHeatFlux",
-    "LatentHeatFlux",
-    "SoilHeatFlux",
-    "QSWDirHor",
-    "QSWDiffHor",
-    "QSWReflRecHor",
-    "QLWEmit",
-    "QLWBudget",
-    "QLWSumAllFluxes",
-    # "SkyViewFactor", # Dolaana asked to remove this
+    *variable_categories["ground_surface"].variables,
+    *variable_categories["heat_fluxes"].variables,
+    *ground_sw_radiation_variables,
+    *variable_categories["lw_radiation"].variables,
 ]
-building_data_variables = [
-    "$Fac_WallTempNode1Outside",
-    "$Fac_WallSystemLWEmitted",
-    "$Fac_WallSystemSWReceived",
-    "$Fac_WallSystemSWDirAbsorbed",
-    "$Fac_WallSystemLWIncoming",
-    "$Fac_WallSystemSWReflected",
-    "$Fac_WallSystemSHTransCoeffOutside",
-    "$Fac_WallSystemLWEnergyBalance",
-]
+
+facade_variables = list(variable_categories["facade"].variables)
+roof_variables = list(variable_categories["roof"].variables)
+building_data_variables = facade_variables + roof_variables
 
 x_coords_name = "GridsJ" # "GridsI"
 y_coords_name = "GridsI" # "GridsJ"
@@ -166,14 +152,20 @@ def process_netcdf(scenario_name: str, input_directory: str, output_directory: s
     export_buildings_and_soil_maps_and_objects(scenario_name, ds, output_directory)
     print("Done processing building heights, soil types, and objects.", end="\n\n")
 
-    var_keys = underground_level_variables + ground_level_variables + surface_level_variables + building_data_variables
+    var_keys = [
+        variable
+        for category in variable_categories.values()
+        for variable in category.variables
+    ]
 
     print("Exporting variable attributes...")
-    export_variable_attributes(var_keys, ds, output_directory)
+    export_variable_attributes(ds, output_directory)
     print("Done exporting variable attributes.", end="\n\n")
 
     print("Processing simulation results slices...")
-    save_plane_slices_for_multiple_vars_at_multiple_times(scenario_name, ds, output_directory, variable_names=var_keys, time_indices=[0, 4, 8, 12, 16, 20])
+    save_plane_slices_for_multiple_vars_at_multiple_times(
+        scenario_name, ds, output_directory, variable_names=var_keys
+    )
     print("Done processing simulation results slices.", end="\n\n")
 
     points = get_time_series_points(scenario_name)
@@ -802,35 +794,43 @@ def objects_dict_water_bodies(type: int = -10, stagger: bool = False):
     }
 # Export variable schemas in a json file for consumption by frontend
 
-def export_variable_attributes(variable_names, ds, output_directory):
-    vars = {}
-    for variable_name in variable_names:
-        attrs_dict = get_variable_attributes_in_dict(ds, variable_name)
-        vars[variable_name] = attrs_dict
+def export_variable_attributes(ds: xr.Dataset, output_directory: str):
+    categories = {}
+    variables = {}
 
-    variable_attributes = {
-        "categories": variable_categories,
-        "variables": vars
-    }
-    save_json(to_json_compatible(variable_attributes), f"{output_directory}/variablesAttributes.json")
-
-
-def get_variable_attributes_in_dict(ds, variable_name):
-    source_variable_name = variable_name.replace("$", "X")
-    variable = ds.data_vars[source_variable_name]
-    attrs = attach_category_slug_to_variable_attrs(variable_name, variable.attrs)
-    overriden_attrs = hardcoded_overrides(variable_name, attrs.copy())
-
-    return {k: prettify_unit(overriden_attrs[k]) for k in overriden_attrs}
-
-def attach_category_slug_to_variable_attrs(variable_name: str, attrs: dict):
     for category_slug, category in variable_categories.items():
-        if variable_name in category["variables"]:
-            attrs["category_slug"] = category_slug
-            break
-    return attrs
+        categories[category_slug] = {
+            "name": category.name,
+            "variables": list(category.variables),
+        }
 
-def hardcoded_overrides(variable_name: str, attrs: dict):
+        for variable_name, long_name in category.variables.items():
+            variables[variable_name] = get_variable_attributes_in_dict(
+                ds,
+                variable_name,
+                category_slug,
+                long_name,
+            )
+
+    save_json(
+        to_json_compatible({"categories": categories, "variables": variables}),
+        f"{output_directory}/variablesAttributes.json",
+    )
+
+
+def get_variable_attributes_in_dict(
+    ds: xr.Dataset,
+    variable_name: str,
+    category_slug: str,
+    long_name: str,
+) -> dict:
+    source_variable_name = variable_name.replace("$", "X")
+    attrs = ds.data_vars[source_variable_name].attrs.copy()
+
+    attrs["category_slug"] = category_slug
+    attrs["long_name"] = long_name
+    attrs["units"] = prettify_unit(attrs["units"])
+
     if variable_name in ("UTCI", "PET"):
         attrs["available_at"] = [human_height]
 
@@ -853,7 +853,6 @@ def hardcoded_overrides(variable_name: str, attrs: dict):
         attrs["available_at"] = [0.2, human_height, 17.0, 31.0]
 
     if variable_name == "T":
-        attrs["long_name"] = "Air Temperature"
         attrs["valid_min"] = 10
         attrs["valid_max"] = 50
     elif variable_name == "RelHum":
@@ -862,59 +861,27 @@ def hardcoded_overrides(variable_name: str, attrs: dict):
     elif variable_name == "WindSpd":
         attrs["valid_min"] = 0
         attrs["valid_max"] = 20
-    elif variable_name == "PET":
-        attrs["long_name"] = "PET"
-    elif variable_name == "UTCI":
-        attrs["long_name"] = "UTCI"
-    elif variable_name == "QSWDir":
-        attrs["long_name"] = "Direct SW Radiation"
-    elif variable_name == "QSWDiff":
-        attrs["long_name"] = "Diffuse SW Radiation"
-    elif variable_name == "QSWRefl":
-        attrs["long_name"] = "Reflected SW Radiation"
-    elif variable_name == "QSWDirHor":
-        attrs["long_name"] = "Direct SW Radiation Horizontal"
-    elif variable_name == "QSWDiffHor":
-        attrs["long_name"] = "Diffuse SW Radiation Horizontal"
-    elif variable_name == "QSWReflRecHor":
-        attrs["long_name"] = "Reflected Received SW Radiation Horizontal"
-    elif variable_name == "QLWEmit":
-        attrs["long_name"] = "Outgoing LW Radiation"
-    elif variable_name == "QLWBudget":
-        attrs["long_name"] = "LW Radiation Budget"
-    elif variable_name == "QLWSumAllFluxes":
-        attrs["long_name"] = "Incoming LW Radiation"
-    elif variable_name == "SoilHeatFlux":
-        attrs["long_name"] = "Ground Heat Flux"
-    elif variable_name == "$Fac_WallTempNode1Outside":
-        attrs["long_name"] = "Wall Temperature"
-    elif variable_name == "$Fac_WallSystemLWEmitted":
-        attrs["long_name"] = "Outgoing LW Radiation (Façade)"
-    elif variable_name == "$Fac_WallSystemSWReceived":
-        attrs["long_name"] = "Received SW Radiation (Façade)"
-    elif variable_name == "$Fac_WallSystemSWDirAbsorbed":
-        attrs["long_name"] = "Absorbed SW Radiation (Façade)"
-    elif variable_name == "$Fac_WallSystemLWIncoming":
-        attrs["long_name"] = "Incoming LW Radiation (Façade)"
-    elif variable_name == "$Fac_WallSystemSWReflected":
-        attrs["long_name"] = "Reflected SW Radiation (Façade)"
-    elif variable_name == "$Fac_WallSystemSHTransCoeffOutside":
-        attrs["long_name"] = "Convective Heat Transfer Coefficient"
-    elif variable_name == "$Fac_WallSystemLWEnergyBalance":
-        attrs["long_name"] = "LW Radiation Budget (Façade)"
 
     return attrs
 
 # Save plane slices for multiple variables at multiple times
 
-def save_plane_slices_for_multiple_vars_at_multiple_times(scenario: str, ds, output_directory: str, variable_names=["T", "RH", "WS", "WD"], time_indices=[0, 4, 8, 12, 16, 20]):
+def save_plane_slices_for_multiple_vars_at_multiple_times(
+    scenario: str,
+    ds,
+    output_directory: str,
+    variable_names=["T", "RH", "WS", "WD"],
+    time_indices=PLANE_HOURS,
+):
     for variable_name in variable_names:
         if variable_name in surface_level_variables or variable_name in building_data_variables:
             continue
         
         for time_index in time_indices:
             print(f"Processing slices for variable '{variable_name}' at time index {time_index}...")
-            save_plane_slices_for_var_at_time(scenario, ds, output_directory, variable_slug=variable_name, time_index=time_index)
+            save_plane_slices_for_var_at_time(
+                scenario, ds, output_directory, variable_slug=variable_name, time_index=time_index
+            )
 
 def save_plane_slices_for_var_at_time(scenario: str, ds, output_directory: str, variable_slug="T", time_index=0):
     variable_at_time = get_variable_at_time(ds, variable_slug, time_index)
@@ -1110,21 +1077,21 @@ def get_building_points(scenario: str) -> list[TimeSeriesPoint]:
             name="Building façade, windward",
             slug="building_facade_windward",
             coords=(*windward, human_height),
-            variables=tuple(building_data_variables),
+            variables=tuple(facade_variables),
             orientation="Y",
         ),
         TimeSeriesPoint(
             name="Building façade, leeward",
             slug="building_facade_leeward",
             coords=(*leeward, human_height),
-            variables=tuple(building_data_variables),
+            variables=tuple(facade_variables),
             orientation="X",
         ),
         TimeSeriesPoint(
             name=f"Building roof ({roof_height:g} m)",
             slug="building_roof",
             coords=(118.0, 118.0, roof_height),
-            variables=tuple(building_data_variables),
+            variables=tuple(roof_variables),
             orientation="Z",
         ),
         TimeSeriesPoint(

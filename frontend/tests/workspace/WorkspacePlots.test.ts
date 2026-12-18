@@ -79,6 +79,28 @@ async function mountPlots(
   return { wrapper, workspace, requests }
 }
 
+it.each([
+  ['time_0', '00:00'],
+  ['time_13', '13:00'],
+  ['time_23', '23:00']
+])('loads both sides of a difference map at %s', async (time, label) => {
+  const scenario = `${root}/S3_3/T/${time}/${plane}`
+  const reference = `${root}/S0/T/${time}/${plane}`
+  const { wrapper, requests } = await mountPlots(
+    {
+      [scenario]: { data: [[9]] },
+      [reference]: { data: [[3]] }
+    },
+    (workspace) => {
+      workspace.time = time
+    }
+  )
+
+  expect(requests.sort()).toEqual([reference, scenario])
+  expect(wrapper.get('h2').text()).toContain(label)
+  expect(wrapper.getComponent(MatrixHeatmap).props('data')[0].value[2]).toBe(6)
+})
+
 it('shares planes between maps and differences, and reloads only changed resource keys', async () => {
   const scenario = `${root}/S3_3/T/time_12/${plane}`
   const reference = `${root}/S0/T/time_12/${plane}`
@@ -90,7 +112,7 @@ it('shares planes between maps and differences, and reloads only changed resourc
   })
 
   expect(wrapper.get('h2').text()).toBe(
-    'Difference map · S3.3 minus S0 · Horizontal - Human Height (1.4m) · 12:00 · Air Temperature'
+    'Difference map · S3.3 minus S0 · Horizontal - Human Height (1.4m) · 12:00 · Air temperature'
   )
   expect(wrapper.findComponent(DifferenceMapPlotCollection).exists()).toBe(true)
   const difference = wrapper.getComponent(MatrixHeatmap)
@@ -104,7 +126,7 @@ it('shares planes between maps and differences, and reloads only changed resourc
   workspace.scenarios = { mode: 'multiple', scenarios: ['S3_3', 'S0'] }
   await flushPromises()
   expect(wrapper.get('h2').text()).toBe(
-    'Map · S3.3, S0 · Horizontal - Human Height (1.4m) · 12:00 · Air Temperature'
+    'Map · S3.3, S0 · Horizontal - Human Height (1.4m) · 12:00 · Air temperature'
   )
   expect(wrapper.findComponent(MapPlotCollection).exists()).toBe(true)
   expect(wrapper.findComponent(DifferenceMapPlotCollection).exists()).toBe(false)
@@ -120,7 +142,7 @@ it('shares planes between maps and differences, and reloads only changed resourc
   workspace.scenarios = { mode: 'compareToReference', scenario: 'S0', reference: 'S3_3' }
   await flushPromises()
   expect(wrapper.get('h2').text()).toBe(
-    'Difference map · S0 minus S3.3 · Horizontal - Human Height (1.4m) · 12:00 · Air Temperature'
+    'Difference map · S0 minus S3.3 · Horizontal - Human Height (1.4m) · 12:00 · Air temperature'
   )
   expect(wrapper.getComponent(MatrixHeatmap).props('data')[0].value[2]).toBe(-6)
   expect(requests.sort()).toEqual([reference, scenario])
@@ -170,7 +192,7 @@ it('keeps cached time series when scenarios change and renders depth separately'
     }
   )
 
-  expect(wrapper.get('h2').text()).toBe('Time series · S3.3 · Windward (1.4m) · Air Temperature')
+  expect(wrapper.get('h2').text()).toBe('Time series · S3.3 · Windward (1.4m) · Air temperature')
   expect(wrapper.findComponent(TimeSeriesPlotCollection).exists()).toBe(true)
   expect(wrapper.getComponent(LineChart).props('series')).toEqual([{ name: 'S3.3', data: [22] }])
   workspace.scenarios = { mode: 'multiple', scenarios: ['S3_3', 'S0'] }
@@ -192,7 +214,7 @@ it('keeps cached time series when scenarios change and renders depth separately'
   expect(wrapper.text()).toContain('Select at least one variable')
   workspace.variables = ['SoilTemp']
   await flushPromises()
-  expect(wrapper.get('h2').text()).toBe('Depth profile · S3.3 · Windward · Soil Temperature')
+  expect(wrapper.get('h2').text()).toBe('Depth profile · S3.3 · Windward · Soil temperature')
   expect(wrapper.findComponent(DepthProfilePlotCollection).exists()).toBe(true)
   expect(wrapper.getComponent(DepthChart).props('series')).toEqual([
     { name: '12:00', data: [[18, 0.25]] }
@@ -201,7 +223,7 @@ it('keeps cached time series when scenarios change and renders depth separately'
 
   workspace.point = 'leeward'
   await flushPromises()
-  expect(wrapper.get('h2').text()).toBe('Depth profile · S3.3 · Leeward · Soil Temperature')
+  expect(wrapper.get('h2').text()).toBe('Depth profile · S3.3 · Leeward · Soil temperature')
   expect(wrapper.text()).toContain('Could not load depth profile.')
   expect(wrapper.findComponent(DepthChart).exists()).toBe(false)
 })
@@ -231,7 +253,7 @@ it('updates series names and errors when scenario metadata arrives without refet
   resolveMetadata({ scenarios })
   await flushPromises()
   expect(wrapper.get('h2').text()).toBe(
-    'Time series · S3.3 · Windward (1.4m) · Air Temperature, PET'
+    'Time series · S3.3 · Windward (1.4m) · Air temperature, PET'
   )
   expect(wrapper.getComponent(LineChart).props('series')).toEqual([{ name: 'S3.3', data: [22] }])
   expect(wrapper.text()).toContain('Could not load time series for S3.3.')

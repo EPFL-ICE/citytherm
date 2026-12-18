@@ -65,6 +65,20 @@ async function mountWorkspace() {
   return { wrapper, selectPlot, expectTimeDisabled, fetchMock, responses }
 }
 
+it('offers exactly the 24 hourly plane slots in order', async () => {
+  const { wrapper } = await mountWorkspace()
+  const select = wrapper.getComponent(TimePicker).getComponent({ name: 'VSelect' })
+  const items = select.props('items')
+
+  expect(items).toHaveLength(24)
+  for (let hour = 0; hour < 24; hour++) {
+    expect(items[hour]).toEqual({
+      label: `${String(hour).padStart(2, '0')}:00`,
+      timeSlug: `time_${hour}`
+    })
+  }
+})
+
 it('switches between cached point and plane controls with one request per metadata key', async () => {
   const { wrapper, selectPlot, expectTimeDisabled, fetchMock, responses } = await mountWorkspace()
 
@@ -114,7 +128,7 @@ it('shows one depth profile per XY position and keeps unavailable variables disa
   ])
   expect(wrapper.get('input[value="T"]').element).toHaveProperty('disabled', true)
   expect(wrapper.get('input[value="PET"]').element).toHaveProperty('disabled', true)
-  expect(wrapper.text()).toContain('Air Temperature (°C)')
+  expect(wrapper.text()).toContain('Air temperature (°C)')
   expect(wrapper.text()).toContain('PET (°C)')
 })
 
