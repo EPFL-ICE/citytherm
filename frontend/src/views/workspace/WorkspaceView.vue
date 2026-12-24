@@ -59,10 +59,9 @@ const workspace = useWorkspace()
         <div class="text-body-2 text-medium-emphasis">
           Tick a group or open it to tick single variables
         </div>
-        
+
         <VariablePicker v-model="workspace.variables" :available="workspace.availableVariables" />
       </v-sheet>
-
     </v-sheet>
 
     <section class="main-area">
