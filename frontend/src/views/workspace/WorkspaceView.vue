@@ -7,8 +7,21 @@ import TimeSeriesPointPicker from '@/components/workspace/TimeSeriesPointPicker.
 import VariablePicker from '@/components/workspace/VariablePicker.vue'
 import WorkspacePlots from '@/components/workspace/WorkspacePlots.vue'
 import { useWorkspace } from '@/composables/useWorkspace'
+import { fromWorkspaceQuery, toWorkspaceQuery } from '@/lib/workspace/query'
+import { watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
+const route = useRoute()
+const router = useRouter()
 const workspace = useWorkspace()
+
+workspace.importState(fromWorkspaceQuery(route.query))
+
+watch(
+  () => workspace.canonicalState,
+  (state) => router.replace({ query: toWorkspaceQuery(state) }),
+  { immediate: true }
+)
 </script>
 
 <template>

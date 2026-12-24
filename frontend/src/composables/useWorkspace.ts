@@ -1,4 +1,5 @@
 import {
+  getSimulationPlaneAvailableTimeSlots,
   getSimulationPresetsForScenarioSlug,
   type SimulationPlanePreset
 } from '@/lib/simulation/simulationResultPlanesUtils'
@@ -22,6 +23,38 @@ import { useVariablesQuery } from '@/queries/workspace/useVariablesQuery'
 import { computed, reactive, ref } from 'vue'
 
 const defaultScenario: ScenarioSlug = 'S3_3'
+const defaultPlane: SimulationPlanePreset = 'horizontal_human_height'
+const defaultTime = 'time_12'
+
+// Scenarios change plane geometry but share the same preset keys.
+const planes = getSimulationPresetsForScenarioSlug()
+const timeSlugs = new Set(getSimulationPlaneAvailableTimeSlots().map((slot) => slot.timeSlug))
+
+function isPlaneSlug(value: string): value is SimulationPlanePreset {
+  return Object.prototype.hasOwnProperty.call(planes, value)
+}
+
+function isTimeSlug(value: string): boolean {
+  return timeSlugs.has(value)
+}
+
+export type CanonicalWorkspaceState = { variables: VariableSlug[] } & (
+  | {
+      plotType: 'map'
+      scenarios: ScenarioSlug[]
+      plane: SimulationPlanePreset
+      time: string
+    }
+  | {
+      plotType: 'differenceMap'
+      scenario: ScenarioSlug
+      reference: ScenarioSlug
+      plane: SimulationPlanePreset
+      time: string
+    }
+  | { plotType: 'timeSeries'; scenarios: ScenarioSlug[]; point: TimeSeriesPointSlug }
+  | { plotType: 'depthProfile'; scenario: ScenarioSlug; point: TimeSeriesPointSlug }
+)
 
 export function useWorkspace() {
   const plotType = ref<PlotType>('differenceMap')
@@ -69,7 +102,17 @@ export function useWorkspace() {
   // Plane
 
   const locationMode = computed(() => locationModeByPlotType[plotType.value])
-  const plane = ref<SimulationPlanePreset>('horizontal_human_height')
+  const preferredPlane = ref<SimulationPlanePreset>(defaultPlane)
+
+  const plane = computed<SimulationPlanePreset>({
+    get() {
+      return isPlaneSlug(preferredPlane.value) ? preferredPlane.value : defaultPlane
+    },
+
+    set(value) {
+      preferredPlane.value = value
+    }
+  })
 
   const availablePlanes = computed(() => {
     if (!mainScenario.value) return []
@@ -124,7 +167,17 @@ export function useWorkspace() {
     return { mode, point: point.value }
   })
 
-  const time = ref('time_12')
+  const preferredTime = ref(defaultTime)
+
+  const time = computed<string>({
+    get() {
+      return isTimeSlug(preferredTime.value) ? preferredTime.value : defaultTime
+    },
+
+    set(value) {
+      preferredTime.value = value
+    }
+  })
 
   // Variables
 
@@ -153,8 +206,63 @@ export function useWorkspace() {
     }
   })
 
+  // Canonical state
+
+  function variableFields() {
+    // An empty selection is meaningful only once the catalog has loaded.
+    return variablesQuery.data.value ? { variables: [...variables.value] } : {}
+  }
+
+  function mapFields() {
+    if (!mainScenario.value) return {}
+    return { plane: plane.value, time: time.value, ...variableFields() }
+  }
+
+  function pointFields() {
+    if (point.value === null) return {}
+    return { point: point.value, ...variableFields() }
+  }
+
+  const canonicalState = computed<Partial<CanonicalWorkspaceState>>(() => {
+    const selection = scenarios.value
+
+    if (selection.mode === 'compareToReference') {
+      return {
+        plotType: 'differenceMap',
+        scenario: selection.scenario,
+        reference: selection.reference,
+        ...mapFields()
+      }
+    }
+
+    if (selection.mode === 'single') {
+      return { plotType: 'depthProfile', scenario: selection.scenario, ...pointFields() }
+    }
+
+    const selectedScenarios = [...selection.scenarios]
+    return plotType.value === 'map'
+      ? { plotType: 'map', scenarios: selectedScenarios, ...mapFields() }
+      : { plotType: 'timeSeries', scenarios: selectedScenarios, ...pointFields() }
+  })
+
+  function importState(state: Partial<CanonicalWorkspaceState>): void {
+    const scenario = 'scenario' in state ? state.scenario : undefined
+    const list = 'scenarios' in state ? state.scenarios : undefined
+
+    plotType.value = state.plotType ?? 'differenceMap'
+    preferredScenarios.value = list ? [...list] : [scenario ?? defaultScenario]
+    preferredReference.value = ('reference' in state ? state.reference : undefined) ?? 'S0'
+    preferredPlane.value = ('plane' in state ? state.plane : undefined) ?? defaultPlane
+    preferredTime.value = ('time' in state ? state.time : undefined) ?? defaultTime
+    preferredPoint.value = state.plotType === 'timeSeries' ? state.point ?? null : null
+    preferredDepthPoint.value = state.plotType === 'depthProfile' ? state.point ?? null : null
+    preferredVariables.value = [...(state.variables ?? ['T', 'PET'])]
+  }
+
   return reactive({
     plotType,
+    canonicalState,
+    importState,
 
     scenarioMode,
     scenarios,
