@@ -254,8 +254,8 @@ export function useWorkspace() {
     preferredReference.value = ('reference' in state ? state.reference : undefined) ?? 'S0'
     preferredPlane.value = ('plane' in state ? state.plane : undefined) ?? defaultPlane
     preferredTime.value = ('time' in state ? state.time : undefined) ?? defaultTime
-    preferredPoint.value = state.plotType === 'timeSeries' ? state.point ?? null : null
-    preferredDepthPoint.value = state.plotType === 'depthProfile' ? state.point ?? null : null
+    preferredPoint.value = state.plotType === 'timeSeries' ? (state.point ?? null) : null
+    preferredDepthPoint.value = state.plotType === 'depthProfile' ? (state.point ?? null) : null
     preferredVariables.value = [...(state.variables ?? ['T', 'PET'])]
   }
 
