@@ -1,0 +1,54 @@
+<script setup lang="ts">
+import { formatScenario, type Scenario, type ScenarioSlug } from '@/lib/workspace/scenarios'
+import { ref } from 'vue'
+import { Intersect as vIntersect } from 'vuetify/directives'
+import ScenarioPreview from './ScenarioPreview.vue'
+
+defineProps<{
+  slug: ScenarioSlug
+  scenario?: Scenario
+}>()
+
+const visible = ref(false)
+
+function onVisibility(intersects: boolean) {
+  visible.value = intersects
+}
+
+function routeWheel(event: WheelEvent) {
+  // Let the browser scroll the grid before OrbitControls can consume the wheel.
+  if (!event.altKey) event.stopPropagation()
+}
+</script>
+
+<template>
+  <article class="tile bg-surface border rounded-lg">
+    <h3 class="text-subtitle-2 px-4 py-2 border-b">
+      {{ scenario ? formatScenario(scenario) : slug }}
+    </h3>
+    <div v-intersect="onVisibility" class="frame" @wheel.capture="routeWheel">
+      <p v-if="!scenario" role="status" class="pa-4">Scenario unavailable.</p>
+      <ScenarioPreview v-else-if="visible" :scenario-id="slug" />
+    </div>
+  </article>
+</template>
+
+<style scoped>
+.tile {
+  container-type: inline-size;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.frame {
+  position: relative;
+  align-self: center;
+  height: 100%;
+  /* The camera has a fixed vertical FOV. Keep the map in view in tall tiles. */
+  max-height: 72cqw;
+  min-width: 0;
+  overflow: hidden;
+}
+</style>

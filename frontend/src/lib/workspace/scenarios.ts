@@ -8,8 +8,19 @@ export interface Scenario {
   name: string
 }
 
+export function formatScenario({ id, name }: Scenario): string {
+  return `${id} — ${name}`
+}
+
 export interface ScenarioCatalogData {
   scenarios: Record<ScenarioSlug, Scenario>
+}
+
+export function getScenario(
+  scenarios: Record<ScenarioSlug, Scenario>,
+  slug: ScenarioSlug
+): Scenario | undefined {
+  return Object.prototype.hasOwnProperty.call(scenarios, slug) ? scenarios[slug] : undefined
 }
 
 export class ScenarioCatalog {
@@ -22,7 +33,7 @@ export class ScenarioCatalog {
   }
 
   get(slug: ScenarioSlug): Scenario | undefined {
-    return Object.prototype.hasOwnProperty.call(this.bySlug, slug) ? this.bySlug[slug] : undefined
+    return getScenario(this.bySlug, slug)
   }
 
   getId(slug: ScenarioSlug): string {
@@ -31,7 +42,7 @@ export class ScenarioCatalog {
 
   getLabel(slug: ScenarioSlug): string {
     const scenario = this.get(slug)
-    return scenario ? `${scenario.id} — ${scenario.name}` : slug
+    return scenario ? formatScenario(scenario) : slug
   }
 }
 
