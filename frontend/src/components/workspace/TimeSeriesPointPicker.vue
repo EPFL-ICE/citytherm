@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  getPointDescription,
   removePointHeight,
   type TimeSeriesPoint,
   type TimeSeriesPointSlug
@@ -18,16 +19,11 @@ const selectedPoint = defineModel<TimeSeriesPointSlug | null>({ required: true }
 const pointsQuery = useTimeSeriesPointsQuery(() => props.scenario)
 
 function toPointItem(point: TimeSeriesPoint) {
-  const [x, y, z] = point.c
-  const displayX = 198 - x
-
   return {
     title: props.depthProfile ? removePointHeight(point.n) : point.n,
     value: point.s,
     props: {
-      subtitle: props.depthProfile
-        ? `x: ${displayX}, y: ${y}`
-        : `x: ${displayX}, y: ${y}, z: ${z.toFixed(2)} m`
+      subtitle: getPointDescription(point)
     }
   }
 }
@@ -41,7 +37,8 @@ const items = computed(() => props.points.map(toPointItem))
     :items="items"
     :disabled="!props.points.length"
     :loading="pointsQuery.isLoading.value"
-    label="Time series point"
+    :list-props="{ lines: false }"
+    label="Location"
     density="compact"
     hide-details
   />

@@ -35,6 +35,33 @@ export function removePointHeight(name: string): string {
   return name.replace(/\s*\([^)]*\)$/, '')
 }
 
+export function getPointDescription(point: TimeSeriesPoint): string {
+  switch (point.p) {
+    case 'horizontal_underground':
+    case 'horizontal_underground_deep':
+      return 'Soil temperature'
+    case 'horizontal_ground':
+      return 'Surface energy balance'
+    case 'horizontal_human_height':
+      return 'Air, radiation and comfort'
+    case 'horizontal_building_canopy':
+      return 'Air above the roof'
+  }
+
+  switch (point.s) {
+    case 'urban_canyon_windward_mid_height':
+    case 'urban_canyon_leeward_mid_height':
+      return 'Air at mid-building height'
+    case 'building_facade_windward':
+    case 'building_facade_leeward':
+      return 'Façade energy budget, average over the wall'
+    case 'building_roof':
+      return 'Roof energy budget, average over the roof'
+    default:
+      return ''
+  }
+}
+
 export function resolvePoint(
   points: TimeSeriesPoint[],
   preferred: TimeSeriesPointSlug | null,

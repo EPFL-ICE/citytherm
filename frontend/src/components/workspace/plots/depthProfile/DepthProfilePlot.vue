@@ -33,7 +33,7 @@ const chart = computed(() => {
       density="compact"
       hide-details
     />
-    <v-switch v-model="cutAt2m" label="Cut at 2m depth" density="compact" hide-details />
+    <v-switch v-model="cutAt2m" label="Limit depth axis to 2 m" density="compact" hide-details />
   </div>
   <QueryState :query="depthQuery" error-message="Could not load depth profile.">
     <template #ok>

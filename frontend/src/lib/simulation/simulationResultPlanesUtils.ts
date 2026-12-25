@@ -40,8 +40,8 @@ export function getSimulationPlanePresetsForParameters(
   return {
     horizontal_underground: {
       slug: 'horizontal_underground',
-      name: `Horizontal - Underground (-0.2m)`,
-      description: `A horizontal plane below ground level.`,
+      name: 'Horizontal - Underground (-0.2 m)',
+      description: 'Soil below the surface.',
       plane: {
         rotation: { x: -Math.PI / 2 },
         position: { x: 0, y: -0.2 * 5, z: 0 },
@@ -50,8 +50,8 @@ export function getSimulationPlanePresetsForParameters(
     },
     horizontal_underground_deep: {
       slug: 'horizontal_underground_deep',
-      name: `Horizontal - Underground Deep (-1m)`,
-      description: `A horizontal plane deep below ground level.`,
+      name: 'Horizontal - Underground (-1 m)',
+      description: 'Soil deeper below the surface.',
       plane: {
         rotation: { x: -Math.PI / 2 },
         position: { x: 0, y: -1 * 5, z: 0 },
@@ -60,20 +60,20 @@ export function getSimulationPlanePresetsForParameters(
     },
     horizontal_ground: {
       slug: 'horizontal_ground',
-      name: 'Horizontal - Ground',
-      description: 'A horizontal plane at ground level, useful for assessing surface temperatures.',
+      name: 'Horizontal - Ground level',
+      description: 'Air layer directly above the ground.',
       plane: { rotation: { x: -Math.PI / 2 }, position: { x: 0, y: 0.2, z: 0 } }
     },
     horizontal_human_height: {
       slug: 'horizontal_human_height',
-      name: `Horizontal - Human Height (1.4m)`,
-      description: 'A horizontal plane at 1.4m above ground, representing human height.',
+      name: 'Horizontal - Pedestrian height (1.4 m)',
+      description: 'Height used for outdoor thermal comfort.',
       plane: { rotation: { x: -Math.PI / 2 }, position: { x: 0, y: 1.4, z: 0 } }
     },
     horizontal_building_canopy: {
       slug: 'horizontal_building_canopy',
       name: `Horizontal - Building Canopy (${buildingHeight + 1} m)`,
-      description: `A horizontal plane at the top of the buildings.`,
+      description: 'Just above the building roofs.',
       plane: {
         rotation: { x: -Math.PI / 2 },
         position: { x: 0, y: buildingHeight + 1, z: 0 }
@@ -81,8 +81,8 @@ export function getSimulationPlanePresetsForParameters(
     },
     vertical_mid_canyon_underground: {
       slug: 'vertical_mid_canyon_underground',
-      name: `Vertical - Mid Street Canyon Underground`,
-      description: `A vertical plane cutting through the middle of a street canyon, below ground level.`,
+      name: 'Vertical - Mid Street Canyon - Underground',
+      description: 'Soil under the middle of a street canyon.',
       plane: {
         rotation: { y: Math.PI / 2 },
         position: { x: 0, y: -5, z: 0 },
@@ -91,8 +91,8 @@ export function getSimulationPlanePresetsForParameters(
     },
     vertical_mid_building_underground: {
       slug: 'vertical_mid_building_underground',
-      name: `Vertical - Mid Building Underground`,
-      description: `A vertical plane cutting through the middle of a building, below ground level.`,
+      name: 'Vertical - Mid Building - Underground',
+      description: 'Soil under the middle of a row of buildings.',
       plane: {
         rotation: { y: Math.PI / 2 },
         position: { x: midBuildingX, y: -5, z: 0 },
@@ -102,13 +102,13 @@ export function getSimulationPlanePresetsForParameters(
     vertical_mid_canyon: {
       slug: 'vertical_mid_canyon',
       name: 'Vertical - Mid Street Canyon',
-      description: 'A vertical plane cutting through the middle of a street canyon.',
+      description: 'Cut through the middle of a street canyon.',
       plane: { rotation: { y: Math.PI / 2 }, position: { x: 0, y: 35, z: 0 }, size: { height: 70 } }
     },
     vertical_mid_building: {
       slug: 'vertical_mid_building',
       name: 'Vertical - Mid Building',
-      description: `A vertical plane cutting through the middle of a building.`,
+      description: 'Cut through the middle of a row of buildings.',
       plane: {
         rotation: { y: Math.PI / 2 },
         position: { x: midBuildingX, y: 35, z: 0 },

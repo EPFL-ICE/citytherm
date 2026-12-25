@@ -118,7 +118,7 @@ it('shares planes between maps and differences, and reloads only changed resourc
   })
 
   expect(wrapper.get('h2').text()).toBe(
-    'Difference map · S3.3 minus S0 · Horizontal - Human Height (1.4m) · 12:00 · Air temperature'
+    'Difference map · S3.3 minus S0 · Horizontal - Pedestrian height (1.4 m) · 12:00 · Air temperature'
   )
   expect(wrapper.findComponent(DifferenceMapPlotCollection).exists()).toBe(true)
   const difference = wrapper.getComponent(MatrixHeatmap)
@@ -132,7 +132,7 @@ it('shares planes between maps and differences, and reloads only changed resourc
   workspace.scenarios = { mode: 'multiple', scenarios: ['S3_3', 'S0'] }
   await flushPromises()
   expect(wrapper.get('h2').text()).toBe(
-    'Map · S3.3, S0 · Horizontal - Human Height (1.4m) · 12:00 · Air temperature'
+    'Map · S3.3, S0 · Horizontal - Pedestrian height (1.4 m) · 12:00 · Air temperature'
   )
   expect(wrapper.findComponent(MapPlotCollection).exists()).toBe(true)
   expect(wrapper.findComponent(DifferenceMapPlotCollection).exists()).toBe(false)
@@ -148,7 +148,7 @@ it('shares planes between maps and differences, and reloads only changed resourc
   workspace.scenarios = { mode: 'compareToReference', scenario: 'S0', reference: 'S3_3' }
   await flushPromises()
   expect(wrapper.get('h2').text()).toBe(
-    'Difference map · S0 minus S3.3 · Horizontal - Human Height (1.4m) · 12:00 · Air temperature'
+    'Difference map · S0 minus S3.3 · Horizontal - Pedestrian height (1.4 m) · 12:00 · Air temperature'
   )
   expect(wrapper.getComponent(MatrixHeatmap).props('data')[0].value[2]).toBe(-6)
   expect(requests.sort()).toEqual([reference, scenario])
@@ -222,6 +222,7 @@ it('keeps cached time series when scenarios change and renders depth separately'
   await flushPromises()
   expect(wrapper.get('h2').text()).toBe('Depth profile · S3.3 · Windward · Soil temperature')
   expect(wrapper.findComponent(DepthProfilePlotCollection).exists()).toBe(true)
+  expect(wrapper.find('v-switch-stub[label="Limit depth axis to 2 m"]').exists()).toBe(true)
   expect(wrapper.getComponent(DepthChart).props('series')).toEqual([
     { name: '12:00', data: [[18, 0.25]] }
   ])

@@ -98,6 +98,8 @@ it.each(['/workspace/view', '/workspace/view?scenario=S3_3&reference=S0'])(
       variables: 'T'
     })
     expect(wrapper.get('a[href="/workspace"]').text()).toBe('Home')
+    expect(wrapper.getComponent(PlanePicker).text()).toContain('Location')
+    expect(wrapper.getComponent(ScenarioPicker).text()).toContain('Scenario(s)')
     expect(
       wrapper.getComponent(ScenarioPicker).getComponent({ name: 'VSelect' }).props('menu')
     ).toBe(false)
@@ -321,7 +323,7 @@ it('switches between cached point and plane controls with one request per metada
   await selectPlot('Depth profile')
   expectTimeDisabled(true)
   expectPoint(underground.s)
-  expect(wrapper.text()).toContain('Time series point')
+  expect(wrapper.getComponent(TimeSeriesPointPicker).text()).toContain('Location')
 
   await selectPlot('Map')
   expectTimeDisabled(false)
@@ -344,8 +346,8 @@ it('shows one depth profile per XY position and keeps unavailable variables disa
 
   const pointSelect = wrapper.getComponent(TimeSeriesPointPicker).getComponent({ name: 'VSelect' })
   expect(pointSelect.props('items')).toMatchObject([
-    { value: 'underground', title: 'Windward', props: { subtitle: 'x: 80, y: 100' } },
-    { value: 'leeward', title: 'Leeward', props: { subtitle: 'x: 98, y: 118' } }
+    { value: 'underground', title: 'Windward', props: { subtitle: 'Soil temperature' } },
+    { value: 'leeward', title: 'Leeward', props: { subtitle: 'Soil temperature' } }
   ])
   expect(wrapper.get('input[value="T"]').element).toHaveProperty('disabled', true)
   expect(wrapper.get('input[value="PET"]').element).toHaveProperty('disabled', true)

@@ -25,7 +25,8 @@ function planeItemProps(plane: SimulationPlaneOption) {
     :disabled="!props.planes.length"
     :items="props.planes"
     :item-props="planeItemProps"
-    label="Plane"
+    :list-props="{ lines: false }"
+    label="Location"
     density="compact"
     hide-details
     @update:model-value="selectedPlane = $event"

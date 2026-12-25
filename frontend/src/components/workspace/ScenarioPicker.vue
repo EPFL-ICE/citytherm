@@ -48,7 +48,7 @@ function selectScenarios(scenarios: ScenarioSlug[]) {
         <v-select
           v-if="selection.mode === 'multiple'"
           v-model:menu="menu"
-          label="Scenarios"
+          label="Scenario(s)"
           :items="catalog.list"
           :item-props="scenarioItemProps"
           :model-value="selection.scenarios"
