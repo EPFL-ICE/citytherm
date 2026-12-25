@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 122">
+  <defs>
+    <pattern id="grid" width="18" height="18" patternUnits="userSpaceOnUse">
+      <path d="M0 18V0H18" fill="none" stroke="#cddfec" stroke-width="1.3"/>
+    </pattern>
+  </defs>
+  <rect width="240" height="122" fill="url(#grid)"/>
+  <defs>
+    <linearGradient id="shade" x2="0" y2="1">
+      <stop stop-color="#2c84d6" stop-opacity=".4"/>
+      <stop offset="1" stop-color="#2c84d6" stop-opacity="0"/>
+    </linearGradient>
+    <path id="temperature" d="M0 83.24 L10 82.87 L20 83.11 L30 85.31 L40 85.74 L50 85.17 L60 83.14 L70 81.07 L80 75.84 L90 71.89 L100 69.29 L110 60.62 L120 50.43 L130 38.27 L140 23.87 L150 25.77 L160 29.11 L170 33.45 L180 35.95 L190 41.15 L200 49.78 L210 65.23 L220 76.18 L230 101.71 L240 88.25"/>
+  </defs>
+  <path d="M0 83.24 L10 82.87 L20 83.11 L30 85.31 L40 85.74 L50 85.17 L60 83.14 L70 81.07 L80 75.84 L90 71.89 L100 69.29 L110 60.62 L120 50.43 L130 38.27 L140 23.87 L150 25.77 L160 29.11 L170 33.45 L180 35.95 L190 41.15 L200 49.78 L210 65.23 L220 76.18 L230 101.71 L240 88.25 L240 122H0Z" fill="url(#shade)"/>
+  <use href="#temperature" fill="none" stroke="#155bb1" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M140 24V111" stroke="#155bb1" stroke-dasharray="3 4" stroke-linecap="round"/>
+  <circle cx="140" cy="24" r="4.7" fill="#e44834" stroke="white" stroke-width="2"/>
+</svg>

@@ -64,6 +64,12 @@ async function mountPlots(
     {
       setup() {
         workspace = useWorkspace()
+        workspace.importState({
+          plotType: 'differenceMap',
+          scenario: 'S3_3',
+          reference: 'S0',
+          variables: ['T', 'PET']
+        })
         configure?.(workspace)
         return () => h(WorkspacePlots, { workspace })
       }

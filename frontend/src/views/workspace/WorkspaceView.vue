@@ -9,11 +9,13 @@ import WorkspacePlots from '@/components/workspace/WorkspacePlots.vue'
 import { useWorkspace } from '@/composables/useWorkspace'
 import { fromWorkspaceQuery, toWorkspaceQuery } from '@/lib/workspace/query'
 import { watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 const route = useRoute()
 const router = useRouter()
 const workspace = useWorkspace()
+// Capture the one-time request before the watcher writes the shareable plot URL.
+const openScenarioPicker = route.query.plotType === 'map' && route.query.pickScenarios === '1'
 
 workspace.importState(fromWorkspaceQuery(route.query))
 
@@ -27,6 +29,10 @@ watch(
 <template>
   <div class="workspace">
     <v-sheet tag="aside" class="left-pane pa-2" elevation="12">
+      <RouterLink class="d-inline-block pa-2 mb-2 text-primary" :to="{ name: 'workspace-home' }">
+        Home
+      </RouterLink>
+
       <v-sheet border class="pa-2 mb-2">
         <h3 class="mb-2">1 &nbsp; Plot type</h3>
 
@@ -36,7 +42,7 @@ watch(
       <v-sheet border class="pa-2 mb-2">
         <h3 class="mb-2">2 &nbsp; Scenario(s)</h3>
 
-        <ScenarioPicker v-model="workspace.scenarios" />
+        <ScenarioPicker v-model="workspace.scenarios" :open-on-mount="openScenarioPicker" />
       </v-sheet>
 
       <v-sheet border class="pa-2 mb-2">

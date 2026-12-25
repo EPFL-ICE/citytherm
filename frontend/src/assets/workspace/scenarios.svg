@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 122">
+  <defs>
+    <g id="building">
+      <path d="M-13 18l13 6 13 -6 8 4 -13 6 -13 -6Z" fill="#a4c5df"/>
+      <path d="M-13 0L0 6v17l-13 -6Z" fill="#7faad0"/>
+      <path d="M13 0L0 6v17l13 -6Z" fill="#376ca3"/>
+      <path d="M0 -6L13 0 0 6 -13 0Z" fill="#fafdff" stroke="#a0bfdb" stroke-width=".7"/>
+    </g>
+  </defs>
+  <path d="M120 25l98 46 -98 46 -98 -46Z" fill="#a8c7df"/>
+  <path d="M120 21l98 46 -98 46 -98 -46Z" fill="#c7dfed"/>
+  <use href="#building" x="120" y="12"/>
+  <use href="#building" x="97" y="22.8"/>
+  <use href="#building" x="74" y="33.6"/>
+  <use href="#building" x="51" y="44.4"/>
+  <use href="#building" x="143" y="22.8"/>
+  <use href="#building" x="120" y="33.6"/>
+  <use href="#building" x="97" y="44.4"/>
+  <use href="#building" x="74" y="55.2"/>
+  <use href="#building" x="166" y="33.6"/>
+  <use href="#building" x="143" y="44.4"/>
+  <use href="#building" x="120" y="55.2"/>
+  <use href="#building" x="97" y="66"/>
+  <use href="#building" x="189" y="44.4"/>
+  <use href="#building" x="166" y="55.2"/>
+  <use href="#building" x="143" y="66"/>
+  <use href="#building" x="120" y="76.8"/>
+</svg>

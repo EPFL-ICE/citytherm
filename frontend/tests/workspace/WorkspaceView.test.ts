@@ -17,7 +17,7 @@ afterEach(() => {
 })
 
 async function mountWorkspace({
-  initialUrl = '/workspace',
+  initialUrl = '/workspace/view',
   overrides = {}
 }: { initialUrl?: string; overrides?: Record<string, unknown> } = {}) {
   vi.stubGlobal(
@@ -37,6 +37,7 @@ async function mountWorkspace({
       }
     },
     '/simulation/variablesAttributes.json': catalogData,
+    '/simulation/scenarios/S0/timeSeriesPoints.json': points,
     '/simulation/scenarios/S3_3/timeSeriesPoints.json': points,
     ...overrides
   }
@@ -47,7 +48,8 @@ async function mountWorkspace({
     history: createMemoryHistory(),
     routes: [
       { path: '/', component: {} },
-      { path: '/workspace', component: WorkspaceView }
+      { path: '/workspace', name: 'workspace-home', component: {} },
+      { path: '/workspace/view', name: 'workspace', component: WorkspaceView }
     ]
   })
   await router.push('/')
@@ -81,8 +83,51 @@ async function mountWorkspace({
     return expect.poll(() => router.currentRoute.value.query).toEqual(query)
   }
 
-  return { wrapper, router, selectPlot, expectQuery, expectTimeDisabled, fetchMock, responses }
+  return { wrapper, router, selectPlot, expectQuery, expectTimeDisabled, fetchMock }
 }
+
+it.each(['/workspace/view', '/workspace/view?scenario=S3_3&reference=S0'])(
+  'defaults to the S0 air temperature map at %s',
+  async (initialUrl) => {
+    const { wrapper, expectQuery } = await mountWorkspace({ initialUrl })
+    await expectQuery({
+      plotType: 'map',
+      scenarios: 'S0',
+      plane: human.p,
+      time: 'time_12',
+      variables: 'T'
+    })
+    expect(wrapper.get('a[href="/workspace"]').text()).toBe('Home')
+    expect(
+      wrapper.getComponent(ScenarioPicker).getComponent({ name: 'VSelect' }).props('menu')
+    ).toBe(false)
+  }
+)
+
+it('opens the scenario menu once and leaves the picker flag out of shared links', async () => {
+  vi.stubGlobal('visualViewport', new EventTarget())
+  const { wrapper, router } = await mountWorkspace({
+    initialUrl: '/workspace/view?plotType=map&scenarios=S0&pickScenarios=1'
+  })
+  const select = wrapper.getComponent(ScenarioPicker).getComponent({ name: 'VSelect' })
+  expect(select.props('menu')).toBe(true)
+  expect(router.currentRoute.value.query.pickScenarios).toBeUndefined()
+  select.vm.$emit('update:menu', false)
+  await flushPromises()
+  expect(select.props('menu')).toBe(false)
+})
+
+it('opens the depth profile with soil temperature when variables are omitted', async () => {
+  const { expectQuery } = await mountWorkspace({
+    initialUrl: '/workspace/view?plotType=depthProfile&scenario=S0&point=underground'
+  })
+  await expectQuery({
+    plotType: 'depthProfile',
+    scenario: 'S0',
+    point: underground.s,
+    variables: 'SoilTemp'
+  })
+})
 
 it('restores a difference map and keeps workspace changes in one history entry', async () => {
   let resolveCatalog!: (data: typeof catalogData) => void
@@ -91,7 +136,7 @@ it('restores a difference map and keeps workspace changes in one history entry',
   })
   const { router, wrapper, selectPlot, expectQuery } = await mountWorkspace({
     initialUrl:
-      '/workspace?plotType=differenceMap&scenario=S0&reference=custom&plane=horizontal_underground' +
+      '/workspace/view?plotType=differenceMap&scenario=S0&reference=custom&plane=horizontal_underground' +
       '&time=time_7&variables=SoilTemp&scenarios=S3_3&debug=true#charts',
     overrides: { '/simulation/variablesAttributes.json': catalog }
   })
@@ -128,7 +173,7 @@ it('restores a difference map and keeps workspace changes in one history entry',
 it('restores ordered map selections and ignores invalid fields individually', async () => {
   const { expectQuery } = await mountWorkspace({
     initialUrl:
-      '/workspace?plotType=map&scenarios=S0;S3_3&variables=PET;T&plane=constructor&time=time_24'
+      '/workspace/view?plotType=map&scenarios=S0;S3_3&variables=PET;T&plane=constructor&time=time_24'
   })
   await expectQuery({
     plotType: 'map',
@@ -141,21 +186,20 @@ it('restores ordered map selections and ignores invalid fields individually', as
 
 it('defaults invalid, repeated and bare parameters while keeping valid settings', async () => {
   const { expectQuery } = await mountWorkspace({
-    initialUrl: '/workspace?plotType=unknown&scenario=custom&time=time_1&time=time_2&variables'
+    initialUrl: '/workspace/view?plotType=unknown&scenarios=S3_3&time=time_1&time=time_2&variables'
   })
   await expectQuery({
-    plotType: 'differenceMap',
-    scenario: 'custom',
-    reference: 'S0',
+    plotType: 'map',
+    scenarios: 'S3_3',
     plane: human.p,
     time: 'time_12',
-    variables: 'T;PET'
+    variables: 'T'
   })
 })
 
 it('preserves an explicitly empty scenario list', async () => {
   const { expectQuery, wrapper } = await mountWorkspace({
-    initialUrl: '/workspace?plotType=map&scenarios='
+    initialUrl: '/workspace/view?plotType=map&scenarios='
   })
   expect(wrapper.getComponent(ScenarioPicker).props('modelValue')).toEqual({
     mode: 'multiple',
@@ -167,7 +211,7 @@ it('preserves an explicitly empty scenario list', async () => {
 it('restores a depth point and an explicitly empty variable list', async () => {
   const { expectQuery, selectPlot } = await mountWorkspace({
     initialUrl:
-      '/workspace?plotType=depthProfile&scenario=S3_3&point=leeward&variables=&time=time_4'
+      '/workspace/view?plotType=depthProfile&scenario=S3_3&point=leeward&variables=&time=time_4'
   })
   await expectQuery({
     plotType: 'depthProfile',
@@ -189,7 +233,7 @@ it('retains imported preferences through partial URL updates while metadata load
   let resolvePoints!: (data: typeof points) => void
   let resolveCatalog!: (data: typeof catalogData) => void
   const { expectQuery, wrapper } = await mountWorkspace({
-    initialUrl: '/workspace?plotType=timeSeries&scenarios=S3_3&point=deep&variables=SoilTemp',
+    initialUrl: '/workspace/view?plotType=timeSeries&scenarios=S3_3&point=deep&variables=SoilTemp',
     overrides: {
       '/simulation/scenarios/S3_3/timeSeriesPoints.json': new Promise((resolve) => {
         resolvePoints = resolve
@@ -215,20 +259,20 @@ it('replaces map fields with point settings as metadata resolves', async () => {
     resolvePoints = resolve
   })
   const { selectPlot, expectQuery } = await mountWorkspace({
-    overrides: { '/simulation/scenarios/S3_3/timeSeriesPoints.json': pending }
+    overrides: { '/simulation/scenarios/S0/timeSeriesPoints.json': pending }
   })
 
   await selectPlot('Time series')
-  const selection = { plotType: 'timeSeries', scenarios: 'S3_3' }
+  const selection = { plotType: 'timeSeries', scenarios: 'S0' }
   await expectQuery(selection)
 
   resolvePoints(points)
-  await expectQuery({ ...selection, point: human.s, variables: 'T;PET' })
+  await expectQuery({ ...selection, point: human.s, variables: 'T' })
 
   await selectPlot('Depth profile')
   await expectQuery({
     plotType: 'depthProfile',
-    scenario: 'S3_3',
+    scenario: 'S0',
     point: underground.s,
     variables: ''
   })
@@ -249,7 +293,9 @@ it('offers exactly the 24 hourly plane slots in order', async () => {
 })
 
 it('switches between cached point and plane controls with one request per metadata key', async () => {
-  const { wrapper, selectPlot, expectTimeDisabled, fetchMock, responses } = await mountWorkspace()
+  const { wrapper, selectPlot, expectTimeDisabled, fetchMock } = await mountWorkspace({
+    initialUrl: '/workspace/view?plotType=differenceMap&scenario=S3_3&reference=S0&variables=T;PET'
+  })
 
   function expectPoint(slug: string) {
     const picker = wrapper.getComponent(TimeSeriesPointPicker)
@@ -283,7 +329,13 @@ it('switches between cached point and plane controls with one request per metada
   expect(wrapper.find('input[value="PET"]:checked').exists()).toBe(true)
   await wrapper.get('input[value="PET"]').setValue(false)
   expect(wrapper.find('input[value="PET"]:checked').exists()).toBe(false)
-  expect(fetchMock.mock.calls.map(([path]) => path).sort()).toEqual(Object.keys(responses).sort())
+  expect(fetchMock.mock.calls.map(([path]) => path).sort()).toEqual(
+    [
+      '/simulation/scenarios/scenarios.json',
+      '/simulation/variablesAttributes.json',
+      '/simulation/scenarios/S3_3/timeSeriesPoints.json'
+    ].sort()
+  )
 })
 
 it('shows one depth profile per XY position and keeps unavailable variables disabled', async () => {
@@ -310,7 +362,7 @@ it('keeps the dependent controls disabled when the last scenario is cleared', as
   })
   await expect
     .poll(() => router.currentRoute.value.fullPath)
-    .toBe('/workspace?plotType=map&scenarios=')
+    .toBe('/workspace/view?plotType=map&scenarios=')
   expectTimeDisabled(true)
   expect(wrapper.getComponent(PlanePicker).get('input').element.disabled).toBe(true)
   expect(wrapper.get('input[value="T"]').element).toHaveProperty('disabled', true)

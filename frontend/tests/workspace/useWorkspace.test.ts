@@ -27,17 +27,13 @@ describe('useWorkspace', () => {
     pointsByScenario.value = { S3_3: points, S0: [human] }
   })
 
-  it('initializes the default difference map', () => {
+  it('initializes the S0 air temperature map', () => {
     const workspace = useWorkspace()
-    expect(workspace.plotType).toBe('differenceMap')
-    expect(workspace.scenarios).toEqual({
-      mode: 'compareToReference',
-      scenario: 'S3_3',
-      reference: 'S0'
-    })
+    expect(workspace.plotType).toBe('map')
+    expect(workspace.scenarios).toEqual({ mode: 'multiple', scenarios: ['S0'] })
     expect(workspace.location).toEqual({ mode: 'plane', plane: human.p })
     expect(workspace.time).toBe('time_12')
-    expect(workspace.variables).toEqual(['T', 'PET'])
+    expect(workspace.variables).toEqual(['T'])
   })
 
   describe('importState', () => {
@@ -198,29 +194,22 @@ describe('useWorkspace', () => {
     })
   })
 
-  it('resolves a conflicting reference without overwriting the preference', () => {
+  it('compares S1.1 against S0 without replacing the selected S0 map', () => {
     const workspace = useWorkspace()
-    workspace.plotType = 'map'
-    workspace.scenarios = { mode: 'multiple', scenarios: ['S0'] }
     workspace.plotType = 'differenceMap'
-    expect(workspace.scenarios).toEqual({
-      mode: 'compareToReference',
-      scenario: 'S0',
-      reference: 'S3_3'
-    })
     expect(workspace.canonicalState).toStrictEqual({
       plotType: 'differenceMap',
-      scenario: 'S0',
-      reference: 'S3_3',
+      scenario: 'S1_1',
+      reference: 'S0',
       plane: human.p,
       time: 'time_12',
-      variables: ['T', 'PET']
+      variables: ['T']
     })
     workspace.plotType = 'map'
-    workspace.scenarios = { mode: 'multiple', scenarios: ['S1_1'] }
+    expect(workspace.scenarios).toEqual({ mode: 'multiple', scenarios: ['S0'] })
+    workspace.scenarios = { mode: 'multiple', scenarios: ['S3_3'] }
     workspace.plotType = 'differenceMap'
-    expect(workspace.scenarios).toMatchObject({ reference: 'S0' })
-    expect(workspace.canonicalState).toMatchObject({ reference: 'S0' })
+    expect(workspace.scenarios).toMatchObject({ scenario: 'S3_3', reference: 'S0' })
   })
 
   it('resolves a point compatible with the selected plane', () => {
@@ -228,11 +217,12 @@ describe('useWorkspace', () => {
     workspace.plotType = 'timeSeries'
     expect(workspace.selectedPoint).toEqual(human)
     expect(workspace.location).toEqual({ mode: 'point', point: human.s })
-    expect(workspace.variables).toEqual(['T', 'PET'])
+    expect(workspace.variables).toEqual(['T'])
   })
 
   it('maintains independent time series and depth profile preferences', () => {
     const workspace = useWorkspace()
+    workspace.scenarios = { mode: 'multiple', scenarios: ['S3_3'] }
     workspace.plotType = 'timeSeries'
     workspace.point = deep.s
     workspace.plotType = 'depthProfile'
@@ -246,7 +236,7 @@ describe('useWorkspace', () => {
 
   it('falls back when a scenario lacks the preferred point and restores it on return', () => {
     const workspace = useWorkspace()
-    workspace.plotType = 'timeSeries'
+    workspace.importState({ plotType: 'timeSeries', scenarios: ['S3_3'], variables: ['T', 'PET'] })
     workspace.point = deep.s
     workspace.scenarios = { mode: 'multiple', scenarios: ['S0'] }
     expect(workspace.point).toBe(human.s)
@@ -258,6 +248,7 @@ describe('useWorkspace', () => {
 
   it('restores variables that were temporarily unavailable', () => {
     const workspace = useWorkspace()
+    workspace.variables = ['T', 'PET']
     workspace.plane = underground.p
     expect(workspace.variables).toEqual([])
     workspace.plane = human.p
@@ -266,6 +257,7 @@ describe('useWorkspace', () => {
 
   it('only replaces preferences for currently available variables', () => {
     const workspace = useWorkspace()
+    workspace.variables = ['T', 'PET']
     workspace.plane = underground.p
     workspace.variables = ['SoilTemp']
     workspace.plane = human.p
@@ -290,9 +282,8 @@ describe('useWorkspace', () => {
     const workspace = useWorkspace()
     workspace.plane = underground.p
     const map = {
-      plotType: 'differenceMap',
-      scenario: 'S3_3',
-      reference: 'S0',
+      plotType: 'map',
+      scenarios: ['S0'],
       plane: underground.p,
       time: 'time_12'
     }
@@ -326,6 +317,7 @@ describe('useWorkspace', () => {
 
   it('preserves preferences as point and variable metadata reload independently', () => {
     const workspace = useWorkspace()
+    workspace.scenarios = { mode: 'multiple', scenarios: ['S3_3'] }
     workspace.plotType = 'timeSeries'
     workspace.point = deep.s
     workspace.variables = ['SoilTemp']

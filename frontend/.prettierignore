@@ -1,5 +1,6 @@
 # Prettier ignore file
 # Files that Prettier cannot parse
+*.svg
 
 # Build and dependency files
 node_modules/

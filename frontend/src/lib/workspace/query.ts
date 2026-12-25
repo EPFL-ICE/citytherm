@@ -25,18 +25,18 @@ export function fromWorkspaceQuery(query: LocationQuery): Partial<CanonicalWorks
   const plane = scalar('plane') as SimulationPlanePreset | undefined
   const time = scalar('time')
 
-  if (plotType === 'map') {
-    return { plotType, scenarios: list('scenarios'), plane, time, variables }
+  if (plotType === 'differenceMap') {
+    return {
+      plotType,
+      scenario: scalar('scenario'),
+      reference: scalar('reference'),
+      plane,
+      time,
+      variables
+    }
   }
 
-  return {
-    plotType: 'differenceMap',
-    scenario: scalar('scenario'),
-    reference: scalar('reference'),
-    plane,
-    time,
-    variables
-  }
+  return { plotType: 'map', scenarios: list('scenarios'), plane, time, variables }
 }
 
 export function toWorkspaceQuery(state: Partial<CanonicalWorkspaceState>): LocationQueryRaw {

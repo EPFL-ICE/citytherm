@@ -22,7 +22,8 @@ import { useTimeSeriesPointsQuery } from '@/queries/workspace/useTimeSeriesPoint
 import { useVariablesQuery } from '@/queries/workspace/useVariablesQuery'
 import { computed, reactive, ref } from 'vue'
 
-const defaultScenario: ScenarioSlug = 'S3_3'
+const defaultScenario: ScenarioSlug = 'S0'
+const comparisonScenario: ScenarioSlug = 'S1_1'
 const defaultPlane: SimulationPlanePreset = 'horizontal_human_height'
 const defaultTime = 'time_12'
 
@@ -57,26 +58,30 @@ export type CanonicalWorkspaceState = { variables: VariableSlug[] } & (
 )
 
 export function useWorkspace() {
-  const plotType = ref<PlotType>('differenceMap')
+  const plotType = ref<PlotType>('map')
 
   // Scenarios
 
   const scenarioMode = computed(() => scenarioModeByPlotType[plotType.value])
   const preferredScenarios = ref<ScenarioSlug[]>([defaultScenario])
-  const preferredReference = ref<ScenarioSlug>('S0')
+  const preferredReference = ref<ScenarioSlug>(defaultScenario)
 
   const scenarios = computed<ScenarioSelection>({
     get() {
       const mode = scenarioMode.value
       if (mode === 'multiple') return { mode, scenarios: preferredScenarios.value }
 
-      const scenario = preferredScenarios.value[0] ?? 'S0'
+      const scenario = preferredScenarios.value[0] ?? defaultScenario
       if (mode === 'single') return { mode, scenario }
 
       const reference = preferredReference.value
       if (reference !== scenario) return { mode, scenario, reference }
 
-      return { mode, scenario, reference: scenario === 'S0' ? defaultScenario : 'S0' }
+      return {
+        mode,
+        scenario: reference === defaultScenario ? comparisonScenario : defaultScenario,
+        reference
+      }
     },
 
     set(selection) {
@@ -182,7 +187,7 @@ export function useWorkspace() {
   // Variables
 
   const variablesQuery = useVariablesQuery()
-  const preferredVariables = ref<VariableSlug[]>(['T', 'PET'])
+  const preferredVariables = ref<VariableSlug[]>(['T'])
 
   const availableVariables = computed<Set<VariableSlug>>(() => {
     const catalog = variablesQuery.data.value
@@ -249,14 +254,16 @@ export function useWorkspace() {
     const scenario = 'scenario' in state ? state.scenario : undefined
     const list = 'scenarios' in state ? state.scenarios : undefined
 
-    plotType.value = state.plotType ?? 'differenceMap'
+    plotType.value = state.plotType ?? 'map'
     preferredScenarios.value = list ? [...list] : [scenario ?? defaultScenario]
-    preferredReference.value = ('reference' in state ? state.reference : undefined) ?? 'S0'
+    preferredReference.value =
+      ('reference' in state ? state.reference : undefined) ?? defaultScenario
     preferredPlane.value = ('plane' in state ? state.plane : undefined) ?? defaultPlane
     preferredTime.value = ('time' in state ? state.time : undefined) ?? defaultTime
     preferredPoint.value = state.plotType === 'timeSeries' ? (state.point ?? null) : null
     preferredDepthPoint.value = state.plotType === 'depthProfile' ? (state.point ?? null) : null
-    preferredVariables.value = [...(state.variables ?? ['T', 'PET'])]
+    const defaults = plotType.value === 'depthProfile' ? ['SoilTemp'] : ['T']
+    preferredVariables.value = [...(state.variables ?? defaults)]
   }
 
   return reactive({

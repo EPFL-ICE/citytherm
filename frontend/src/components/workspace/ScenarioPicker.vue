@@ -2,9 +2,12 @@
 import QueryState from '@/components/ui/QueryState.vue'
 import type { Scenario, ScenarioSelection, ScenarioSlug } from '@/lib/workspace/scenarios'
 import { useScenariosQuery } from '@/queries/workspace/useScenariosQuery'
+import { ref } from 'vue'
 
+const props = defineProps<{ openOnMount?: boolean }>()
 const selection = defineModel<ScenarioSelection>({ required: true })
 
+const menu = ref(props.openOnMount ?? false)
 const scenariosQuery = useScenariosQuery()
 
 function itemPropsFor(field: 'scenario' | 'reference') {
@@ -44,6 +47,7 @@ function selectScenarios(scenarios: ScenarioSlug[]) {
       <div class="d-flex flex-column ga-2">
         <v-select
           v-if="selection.mode === 'multiple'"
+          v-model:menu="menu"
           label="Scenarios"
           :items="catalog.list"
           :item-props="scenarioItemProps"
