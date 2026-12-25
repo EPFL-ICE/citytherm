@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { SharedOrbitControls } from '@/lib/3d/sharedOrbitControls'
 import { formatScenario, type Scenario, type ScenarioSlug } from '@/lib/workspace/scenarios'
 import { ref } from 'vue'
 import { Intersect as vIntersect } from 'vuetify/directives'
@@ -7,6 +8,7 @@ import ScenarioPreview from './ScenarioPreview.vue'
 defineProps<{
   slug: ScenarioSlug
   scenario?: Scenario
+  orbitControls?: SharedOrbitControls
 }>()
 
 const visible = ref(false)
@@ -28,7 +30,7 @@ function routeWheel(event: WheelEvent) {
     </h3>
     <div v-intersect="onVisibility" class="frame" @wheel.capture="routeWheel">
       <p v-if="!scenario" role="status" class="pa-4">Scenario unavailable.</p>
-      <ScenarioPreview v-else-if="visible" :scenario-id="slug" />
+      <ScenarioPreview v-else-if="visible" :scenario-id="slug" :orbit-controls="orbitControls" />
     </div>
   </article>
 </template>

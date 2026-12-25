@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue'
 import * as THREE from 'three'
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { createPreviewCamera, SharedOrbitControls } from '@/lib/3d/sharedOrbitControls'
 import type { ScenarioMap } from '@/stores/simulation/scenarios'
 import type { SimulationPlane } from '@/lib/simulation/simulationResultPlanesUtils'
 import {
@@ -18,6 +18,7 @@ import {
 
 const props = defineProps<{
   map: ScenarioMap
+  orbitControls?: SharedOrbitControls
   plane?: SimulationPlane | null
   point?: { x: number; y: number; z: number } | null
 }>()
@@ -26,7 +27,8 @@ const container = ref<HTMLDivElement | null>(null)
 const sceneSize = { x: 200, y: 200 }
 
 const scene = new THREE.Scene()
-const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1000)
+const camera = createPreviewCamera()
+const orbitControls = props.orbitControls ?? new SharedOrbitControls()
 const mapGroup = new THREE.Group()
 const ground = new THREE.Mesh(
   new THREE.BoxGeometry(sceneSize.x, 10, sceneSize.y),
@@ -40,15 +42,12 @@ const pointMesh = new THREE.Mesh(
 
 let updateCallbacks: Array<() => void> = []
 let renderer: THREE.WebGLRenderer | undefined
-let controls: OrbitControls | undefined
 let resizeObserver: ResizeObserver | undefined
 
 onMounted(() => {
   const host = container.value!
   scene.background = new THREE.Color(0xffffff)
   scene.scale.z = -1
-  camera.position.set(-80, 120, 180)
-  camera.lookAt(0, 0, 0)
 
   const light = new THREE.DirectionalLight(0xffffff, 1)
   light.position.set(10, 50, 20)
@@ -61,11 +60,6 @@ onMounted(() => {
 
   renderer = new THREE.WebGLRenderer({ antialias: true })
   host.appendChild(renderer.domElement)
-  controls = new OrbitControls(camera, renderer.domElement)
-  controls.enableDamping = true
-  controls.dampingFactor = 0.05
-  controls.minDistance = 5
-  controls.maxDistance = 400
 
   resize()
   resizeObserver = new ResizeObserver(resize)
@@ -127,8 +121,13 @@ function resize() {
   renderer.setSize(width, height)
 }
 
-function render() {
-  controls?.update()
+// Connect during capture so OrbitControls receives the first event on the canvas.
+function activateControls() {
+  if (renderer) orbitControls.activate(renderer.domElement)
+}
+
+function render(time: number) {
+  orbitControls.updateCamera(camera, time)
   for (const update of updateCallbacks) update()
   renderer?.render(scene, camera)
 }
@@ -149,7 +148,7 @@ function disposeGroup(root: THREE.Object3D) {
 onBeforeUnmount(() => {
   renderer?.setAnimationLoop(null)
   resizeObserver?.disconnect()
-  controls?.dispose()
+  if (renderer) orbitControls.detach(renderer.domElement)
   updateCallbacks = []
   disposeGroup(scene)
   renderer?.dispose()
@@ -274,11 +273,18 @@ function createAxes() {
 </script>
 
 <template>
-  <div ref="container" class="three-container"></div>
+  <div
+    ref="container"
+    class="three-container"
+    @pointerdown.capture="activateControls"
+    @wheel.capture="activateControls"
+    @contextmenu.prevent
+  ></div>
 </template>
 
 <style scoped>
 .three-container {
+  touch-action: none;
   min-width: 0;
   max-width: 100%;
   height: 100%;

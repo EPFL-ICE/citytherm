@@ -1,18 +1,20 @@
 <script setup lang="ts">
 import CheckboxTree, { type CheckboxTreeItem } from '@/components/ui/CheckboxTree.vue'
+import { SharedOrbitControls } from '@/lib/3d/sharedOrbitControls'
 import { formatScenario, getScenario, type ScenarioSlug } from '@/lib/workspace/scenarios'
 import {
   type ScenarioCollection,
   ScenarioCollectionLoader,
   useScenariosStore
 } from '@/stores/simulation/scenarios'
-import { mdiClose } from '@mdi/js'
+import { mdiClose, mdiRestore } from '@mdi/js'
 import { computed } from 'vue'
 import ScenarioPreviewTile from './ScenarioPreviewTile.vue'
 
 const selected = defineModel<ScenarioSlug[]>({ required: true })
 const open = defineModel<boolean>('open', { default: false })
 const store = useScenariosStore()
+const orbitControls = new SharedOrbitControls()
 const slugs = computed(() => [...new Set(selected.value)])
 
 function toTreeItems({ groups, scenarios }: ScenarioCollection): CheckboxTreeItem[] {
@@ -36,6 +38,9 @@ function toTreeItems({ groups, scenarios }: ScenarioCollection): CheckboxTreeIte
         <span v-if="slugs.length" class="d-none d-md-inline text-body-2 text-medium-emphasis mr-6">
           Scroll to browse · Alt + scroll to zoom
         </span>
+        <v-btn v-if="slugs.length" :prepend-icon="mdiRestore" @click="orbitControls.reset()">
+          Reset view
+        </v-btn>
         <v-btn :icon="mdiClose" aria-label="Close" @click="open = false" />
       </v-toolbar>
       <ScenarioCollectionLoader v-if="open" :result="store.scenarios">
@@ -56,6 +61,7 @@ function toTreeItems({ groups, scenarios }: ScenarioCollection): CheckboxTreeIte
                   v-for="slug in slugs"
                   :key="slug"
                   :slug="slug"
+                  :orbit-controls="orbitControls"
                   :scenario="getScenario(data.scenarios, slug)"
                 />
               </div>

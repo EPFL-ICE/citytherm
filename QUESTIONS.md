@@ -8,9 +8,9 @@ Should the map labels and descriptions use the exact simulation depths, as the t
 locations do, or are the current labels intentional nominal depths?
 
 | Underground plane | Current and requested map label | Simulation and time-series depth |
-| --- | --- | --- |
-| Shallow | -0.2 m | -0.25 m |
-| Deep | -1 m | -1.25 m |
+| ----------------- | ------------------------------- | -------------------------------- |
+| Shallow           | -0.2 m                          | -0.25 m                          |
+| Deep              | -1 m                            | -1.25 m                          |
 
 The map labels retain their current values pending confirmation.
 
@@ -26,11 +26,11 @@ Should the map label read “Horizontal - Ground level” or “Horizontal - Gro
 When a selection includes both standard and tall buildings, the location selector and
 summary line currently show the height for the first scenario only.
 
-| Location | Standard buildings | Tall buildings |
-| --- | --- | --- |
-| Canyon mid-height | 8 m | 15 m |
-| Building roof | 16 m | 30 m |
-| Building canopy | 17 m | 31 m |
+| Location          | Standard buildings | Tall buildings |
+| ----------------- | ------------------ | -------------- |
+| Canyon mid-height | 8 m                | 15 m           |
+| Building roof     | 16 m               | 30 m           |
+| Building canopy   | 17 m               | 31 m           |
 
 For comparisons such as S0 and S1.1, should the interface show both heights, identify
 the height for each scenario, or show only the relative location name?
