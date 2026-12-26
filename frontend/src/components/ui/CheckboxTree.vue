@@ -91,6 +91,9 @@ function toggleGroup(item: CheckboxTreeItem, checked: boolean) {
         <template #label>
           <span class="text-body-2">{{ child.name }}</span>
         </template>
+        <template v-if="$slots['child-append']" #append>
+          <slot name="child-append" :child="child" />
+        </template>
       </v-checkbox>
     </div>
   </div>

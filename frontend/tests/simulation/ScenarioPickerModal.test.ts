@@ -17,7 +17,12 @@ const catalog = {
   },
   scenarios: {
     S0: { id: 'S0', name: 'Baseline' },
-    S1_1: { id: 'S1.1', name: 'Tall Canyon' },
+    S1_1: {
+      id: 'S1.1',
+      name: 'Tall Canyon',
+      description: 'Building height 30 m.',
+      primaryAnalysisFocus: 'Mutual shading and wind flow.'
+    },
     S1_2: { id: 'S1.2', name: 'Wide Canyon' }
   }
 }
@@ -78,6 +83,25 @@ it('updates the parent and previews immediately and keeps other groups on a part
   expect(selected.value).toEqual(['S0', 'S1_2'])
   expect(updates()).toHaveLength(3)
   expect(labels()).toEqual(['S0 — Baseline', 'S1.2 — Wide Canyon'])
+})
+
+it('shows the same scenario details in the tree and tile header without toggling selection', async () => {
+  const { parent, updates, labels } = await mountPicker([])
+  await parent.get('button[aria-label="Toggle Urban Form"]').trigger('click')
+  const info = 'button[aria-label="About S1.1 — Tall Canyon"]'
+  const details = () => parent.get('[role="tooltip"].v-overlay--active')
+  await parent.get(`aside ${info}`).trigger('click')
+  expect(details().text()).toContain(catalog.scenarios.S1_1.description)
+  expect(details().text()).toContain(catalog.scenarios.S1_1.primaryAnalysisFocus)
+  expect(updates()).toEqual([])
+  expect(labels()).toEqual([])
+  await details().get('button').trigger('click')
+
+  await parent.get('input[value="S1_1"]').setValue(true)
+  await parent.get(`article header ${info}`).trigger('click')
+  expect(details().text()).toContain(catalog.scenarios.S1_1.description)
+  expect(details().text()).toContain(catalog.scenarios.S1_1.primaryAnalysisFocus)
+  expect(updates()).toEqual([[['S1_1']]])
 })
 
 it('follows parent changes across close and reopen without rewriting the selection', async () => {

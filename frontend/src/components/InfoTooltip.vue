@@ -3,8 +3,9 @@ import { ref, onMounted, onUnmounted } from 'vue'
 import { mdiInformationOutline } from '@mdi/js'
 import { tooltipManager } from '@/utils/tooltipManager'
 
-const props = defineProps<{
-  content: string
+defineProps<{
+  content?: string
+  label?: string
 }>()
 
 const tooltipVisible = ref(false)
@@ -75,6 +76,9 @@ onUnmounted(() => {
     >
       <template #activator="{ props }">
         <v-icon
+          tag="button"
+          type="button"
+          :aria-label="label ?? 'More information'"
           size="small"
           class="opacity-60"
           v-bind="props"
@@ -83,7 +87,9 @@ onUnmounted(() => {
         />
       </template>
       <div class="tooltip-content">
-        <div v-html="content" @click.capture="handleLinkClick"></div>
+        <slot>
+          <div @click.capture="handleLinkClick" v-html="content"></div>
+        </slot>
         <div class="d-flex justify-end mt-2">
           <v-btn class="close-tooltip" variant="tonal" size="small" @click="hideTooltip">
             Close

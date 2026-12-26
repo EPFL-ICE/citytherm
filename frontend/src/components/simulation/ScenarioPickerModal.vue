@@ -9,6 +9,7 @@ import {
 } from '@/stores/simulation/scenarios'
 import { mdiClose, mdiRestore } from '@mdi/js'
 import { computed } from 'vue'
+import ScenarioInfo from './ScenarioInfo.vue'
 import ScenarioPreviewTile from './ScenarioPreviewTile.vue'
 
 const selected = defineModel<ScenarioSlug[]>({ required: true })
@@ -53,7 +54,11 @@ function toTreeItems({ groups, scenarios }: ScenarioCollection): CheckboxTreeIte
         <template #default="{ value: data }">
           <div class="panes">
             <aside aria-label="Scenarios" class="pa-3">
-              <CheckboxTree v-model="selected" :items="toTreeItems(data)" />
+              <CheckboxTree v-model="selected" :items="toTreeItems(data)">
+                <template #child-append="{ child }">
+                  <ScenarioInfo :scenario="data.scenarios[child.slug]" />
+                </template>
+              </CheckboxTree>
             </aside>
             <section aria-label="3D previews" tabindex="0" class="bg-surface-light pa-4">
               <div v-if="slugs.length" class="tiles">

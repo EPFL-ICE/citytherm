@@ -6,6 +6,8 @@ export interface Scenario {
   slug: ScenarioSlug
   id: string
   name: string
+  description?: string
+  primaryAnalysisFocus?: string
 }
 
 export function formatScenario({ id, name }: Scenario): string {

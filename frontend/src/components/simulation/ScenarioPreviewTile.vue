@@ -3,6 +3,7 @@ import type { SharedOrbitControls } from '@/lib/3d/sharedOrbitControls'
 import { formatScenario, type Scenario, type ScenarioSlug } from '@/lib/workspace/scenarios'
 import { ref } from 'vue'
 import { Intersect as vIntersect } from 'vuetify/directives'
+import ScenarioInfo from './ScenarioInfo.vue'
 import ScenarioPreview from './ScenarioPreview.vue'
 
 defineProps<{
@@ -25,9 +26,10 @@ function routeWheel(event: WheelEvent) {
 
 <template>
   <article class="tile bg-surface border rounded-lg">
-    <h3 class="text-subtitle-2 px-4 py-2 border-b">
-      {{ scenario ? formatScenario(scenario) : slug }}
-    </h3>
+    <header class="d-flex align-center justify-space-between ga-2 px-4 py-2 border-b">
+      <h3 class="text-subtitle-2">{{ scenario ? formatScenario(scenario) : slug }}</h3>
+      <ScenarioInfo v-if="scenario" :scenario="scenario" />
+    </header>
     <div v-intersect="onVisibility" class="frame" @wheel.capture="routeWheel">
       <p v-if="!scenario" role="status" class="pa-4">Scenario unavailable.</p>
       <ScenarioPreview v-else-if="visible" :scenario-id="slug" :orbit-controls="orbitControls" />
