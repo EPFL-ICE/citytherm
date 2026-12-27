@@ -14,6 +14,7 @@ const props = defineProps<{
   plane: SimulationPlanePreset
   variable: VariableSlug
   customRange?: ExpectedValueRange
+  colormap?: string[]
   resetVisualMapRangeOnBoundsChange?: boolean
 }>()
 
@@ -29,7 +30,9 @@ const data = computed(() => dataToHeatmapData(props.matrix.data, true, props.pla
 const range = computed(
   () => props.customRange ?? props.matrix.range?.padIfConstant() ?? new Range(0, 1)
 )
-const colormap = computed(() => {
+const effectiveColormap = computed(() => {
+  if (props.colormap) return props.colormap
+
   const config = simulationVariablesConfig[props.variable] ?? simulationVariablesConfig.default
   return config.heatmap.colormap
 })
@@ -42,7 +45,7 @@ const colormap = computed(() => {
       :axis-y="axes.y"
       :data="data"
       :override-min-max="range"
-      :colormap="colormap"
+      :colormap="effectiveColormap"
       reset-visual-map-range-on-data-change
       :reset-visual-map-range-on-bounds-change="resetVisualMapRangeOnBoundsChange"
     />

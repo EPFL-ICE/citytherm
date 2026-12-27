@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import QueryState from '@/components/ui/QueryState.vue'
+import { differenceColormap } from '@/config/simulationVariablesConfig'
 import { Range } from '@/lib/workspace/Range'
 import type { DifferenceMapParams } from '@/lib/workspace/results'
 import { useDifferenceMapQuery } from '@/queries/workspace/useDifferenceMapQuery'
@@ -16,7 +17,13 @@ const range = computed(() =>
 <template>
   <QueryState :query="query" error-message="Could not load difference map.">
     <template #ok="{ data }">
-      <WorkspaceHeatmap :matrix="data" :plane="plane" :variable="variable" :custom-range="range" />
+      <WorkspaceHeatmap
+        :matrix="data"
+        :plane="plane"
+        :variable="variable"
+        :custom-range="range"
+        :colormap="differenceColormap"
+      />
     </template>
   </QueryState>
 </template>

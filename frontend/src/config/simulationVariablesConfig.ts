@@ -4,6 +4,9 @@ interface ConfigForVariable {
   }
 }
 
+// Light gray marks zero so unchanged cells remain distinct from blank cells.
+export const differenceColormap = ['#24529b', '#89b9e0', '#dddddd', '#ef9579', '#b32639']
+
 // Hardcoded for now, should it be in variableAttributes.json ?
 export const simulationVariablesConfig: Record<string, ConfigForVariable> = {
   T: {

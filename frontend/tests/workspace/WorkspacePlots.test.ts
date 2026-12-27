@@ -10,6 +10,7 @@ import MapPlotCollection from '@/components/workspace/plots/map/MapPlotCollectio
 import TimeSeriesPlot from '@/components/workspace/plots/timeSeries/TimeSeriesPlot.vue'
 import TimeSeriesPlotCollection from '@/components/workspace/plots/timeSeries/TimeSeriesPlotCollection.vue'
 import { useWorkspace, type Workspace } from '@/composables/useWorkspace'
+import { differenceColormap, simulationVariablesConfig } from '@/config/simulationVariablesConfig'
 import type { PlaneResult, TimeSeriesResult } from '@/lib/workspace/results'
 import vuetify from '@/plugins/vuetify'
 import { PiniaColada } from '@pinia/colada'
@@ -114,6 +115,38 @@ it.each([
   expect(wrapper.getComponent(MatrixHeatmap).props('data')[0].value[2]).toBe(6)
 })
 
+it('uses one diverging palette for differences and restores variable palettes on ordinary maps', async () => {
+  const { wrapper, workspace } = await mountPlots(
+    {
+      [`${root}/S3_3/T/time_12/${plane}`]: { data: [[1, 2, 3, null]] },
+      [`${root}/S0/T/time_12/${plane}`]: { data: [[2, 2, 2, 2]] },
+      [`${root}/S3_3/PET/time_12/${plane}`]: { data: [[4, 8]] },
+      [`${root}/S0/PET/time_12/${plane}`]: { data: [[2, 5]] }
+    },
+    undefined,
+    catalogData.variables
+  )
+
+  const differences = wrapper.findAllComponents(MatrixHeatmap)
+  expect(differences.map((chart) => chart.props('colormap'))).toEqual([
+    differenceColormap,
+    differenceColormap
+  ])
+  expect(differences.map((chart) => chart.props('overrideMinMax'))).toEqual([
+    { min: -1, max: 1 },
+    { min: -3, max: 3 }
+  ])
+  expect(differences[0].props('data').map(({ value }) => value[2])).toEqual([-1, 0, 1, null])
+
+  workspace.plotType = 'map'
+  await flushPromises()
+  const maps = wrapper.findAllComponents(MatrixHeatmap)
+  expect(maps.map((chart) => chart.props('colormap'))).toEqual([
+    simulationVariablesConfig.T.heatmap.colormap,
+    simulationVariablesConfig.default.heatmap.colormap
+  ])
+})
+
 it('shares planes between maps and differences, and reloads only changed resource keys', async () => {
   const scenario = `${root}/S3_3/T/time_12/${plane}`
   const reference = `${root}/S0/T/time_12/${plane}`
@@ -159,6 +192,8 @@ it('shares planes between maps and differences, and reloads only changed resourc
     'Difference map · S0 minus S3.3 · Horizontal - Pedestrian height (1.4 m) · 12:00 · Air temperature'
   )
   expect(wrapper.getComponent(MatrixHeatmap).props('data')[0].value[2]).toBe(-6)
+  expect(wrapper.getComponent(MatrixHeatmap).props('overrideMinMax')).toEqual({ min: -6, max: 6 })
+  expect(wrapper.getComponent(MatrixHeatmap).props('colormap')).toEqual(differenceColormap)
   expect(requests.sort()).toEqual([reference, scenario])
 
   workspace.plotType = 'map'
