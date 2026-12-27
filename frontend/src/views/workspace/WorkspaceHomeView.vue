@@ -6,6 +6,7 @@ import timeSeriesImage from '@/assets/workspace/time-series.svg'
 import ScenarioPickerModal from '@/components/simulation/ScenarioPickerModal.vue'
 import HomeCard from '@/components/workspace/HomeCard.vue'
 import HomeAction from '@/components/workspace/HomeAction.vue'
+import WorkspaceHeader from '@/components/workspace/WorkspaceHeader.vue'
 
 const modelOpen = ref(false)
 const selected = ref(['S0'])
@@ -14,10 +15,7 @@ const scenarios = computed(() => (selected.value.length ? selected.value : ['S0'
 
 <template>
   <div class="workspace-home">
-    <header>
-      <img src="/favicon-48.png" width="35" height="35" alt="" />
-      <h1>CityTherm</h1>
-    </header>
+    <WorkspaceHeader />
 
     <div class="sections">
       <section>
@@ -101,22 +99,6 @@ const scenarios = computed(() => (selected.value.length ? selected.value : ['S0'
     'Helvetica Neue',
     Arial,
     sans-serif;
-}
-
-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: white;
-  padding: 12px var(--page-padding);
-  border-bottom: 1px solid var(--rule);
-}
-
-h1 {
-  font-size: 21px;
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.65px;
 }
 
 h2 {

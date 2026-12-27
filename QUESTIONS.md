@@ -54,3 +54,12 @@ level and also specifies a control to limit the depth axis to 2 m.
 Should we keep the current axes and curves, or plot temperature over time with one
 curve per depth level? If time is on the horizontal axis, should the 2 m control
 hide curves for deeper levels?
+
+## 6. Shared colour scales for difference maps (§5.2, W-14 and Figure B.1)
+
+Figure B.1 shows “Common to all maps” for PET and air temperature, both measured
+in °C. What should happen if the selection also includes wind speed (m/s)?
+
+Should PET and air temperature share one range while wind speed uses its own,
+should all three maps use separate ranges, or should the same numerical range
+apply across units? In all cases, the colour scales would remain centred on zero.

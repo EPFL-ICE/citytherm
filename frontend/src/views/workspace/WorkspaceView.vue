@@ -5,11 +5,17 @@ import ScenarioPicker from '@/components/workspace/ScenarioPicker.vue'
 import TimePicker from '@/components/workspace/TimePicker.vue'
 import TimeSeriesPointPicker from '@/components/workspace/TimeSeriesPointPicker.vue'
 import VariablePicker from '@/components/workspace/VariablePicker.vue'
+import WorkspaceHeader from '@/components/workspace/WorkspaceHeader.vue'
 import WorkspacePlots from '@/components/workspace/WorkspacePlots.vue'
 import { useWorkspace } from '@/composables/useWorkspace'
 import { fromWorkspaceQuery, toWorkspaceQuery } from '@/lib/workspace/query'
-import { watch } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useDisplay } from 'vuetify'
+
+const { width } = useDisplay()
+const drawerWidth = computed(() => Math.min(370, Math.max(300, width.value / 4)))
+const drawerOpen = ref(true)
 
 const route = useRoute()
 const router = useRouter()
@@ -28,83 +34,89 @@ watch(
 
 <template>
   <div class="workspace">
-    <v-sheet tag="aside" class="left-pane pa-2" elevation="12">
-      <RouterLink class="d-inline-block pa-2 mb-2 text-primary" :to="{ name: 'workspace-home' }">
-        Home
-      </RouterLink>
+    <WorkspaceHeader v-model:drawer-open="drawerOpen" />
+    <v-layout>
+      <v-navigation-drawer
+        id="workspace-selectors"
+        v-model="drawerOpen"
+        tag="aside"
+        aria-label="Plot selectors"
+        class="pa-2"
+        :width="drawerWidth"
+        :mobile="false"
+        :inert="drawerOpen ? undefined : true"
+        touchless
+      >
+        <v-sheet border class="pa-2 mb-2">
+          <h3 class="mb-2">1 &nbsp; Plot type</h3>
 
-      <v-sheet border class="pa-2 mb-2">
-        <h3 class="mb-2">1 &nbsp; Plot type</h3>
+          <PlotTypeSelect v-model="workspace.plotType" />
+        </v-sheet>
 
-        <PlotTypeSelect v-model="workspace.plotType" />
-      </v-sheet>
+        <v-sheet border class="pa-2 mb-2">
+          <h3 class="mb-2">2 &nbsp; Scenario(s)</h3>
 
-      <v-sheet border class="pa-2 mb-2">
-        <h3 class="mb-2">2 &nbsp; Scenario(s)</h3>
+          <ScenarioPicker v-model="workspace.scenarios" :open-on-mount="openScenarioPicker" />
+        </v-sheet>
 
-        <ScenarioPicker v-model="workspace.scenarios" :open-on-mount="openScenarioPicker" />
-      </v-sheet>
+        <v-sheet border class="pa-2 mb-2">
+          <h3 class="mb-2">3 &nbsp; Location</h3>
 
-      <v-sheet border class="pa-2 mb-2">
-        <h3 class="mb-2">3 &nbsp; Location</h3>
+          <PlanePicker
+            v-if="workspace.locationMode === 'plane'"
+            v-model="workspace.plane"
+            :planes="workspace.availablePlanes"
+          />
 
-        <PlanePicker
-          v-if="workspace.locationMode === 'plane'"
-          v-model="workspace.plane"
-          :planes="workspace.availablePlanes"
+          <TimeSeriesPointPicker
+            v-else
+            v-model="workspace.point"
+            :scenario="workspace.mainScenario"
+            :points="workspace.availablePoints"
+            :depth-profile="workspace.locationMode === 'depthPoint'"
+          />
+        </v-sheet>
+
+        <v-sheet border class="pa-2 mb-2">
+          <h3 class="mb-2">4 &nbsp; Time</h3>
+
+          <TimePicker
+            v-model="workspace.time"
+            :disabled="workspace.locationMode !== 'plane' || !workspace.mainScenario"
+          />
+        </v-sheet>
+
+        <v-sheet border class="pa-2">
+          <h3>5 &nbsp; Variables</h3>
+
+          <VariablePicker
+            v-model="workspace.variables"
+            :available="workspace.availableVariables"
+            :error="workspace.variablesError"
+          />
+        </v-sheet>
+      </v-navigation-drawer>
+
+      <v-main tag="section" scrollable>
+        <WorkspacePlots
+          class="plots"
+          :workspace="workspace"
+          @update:map-scales="workspace.mapScales = $event"
         />
-
-        <TimeSeriesPointPicker
-          v-else
-          v-model="workspace.point"
-          :scenario="workspace.mainScenario"
-          :points="workspace.availablePoints"
-          :depth-profile="workspace.locationMode === 'depthPoint'"
-        />
-      </v-sheet>
-
-      <v-sheet border class="pa-2 mb-2">
-        <h3 class="mb-2">4 &nbsp; Time</h3>
-
-        <TimePicker
-          v-model="workspace.time"
-          :disabled="workspace.locationMode !== 'plane' || !workspace.mainScenario"
-        />
-      </v-sheet>
-
-      <v-sheet border class="pa-2">
-        <h3>5 &nbsp; Variables</h3>
-
-        <VariablePicker
-          v-model="workspace.variables"
-          :available="workspace.availableVariables"
-          :error="workspace.variablesError"
-        />
-      </v-sheet>
-    </v-sheet>
-
-    <section class="main-area">
-      <WorkspacePlots :workspace="workspace" @update:map-scales="workspace.mapScales = $event" />
-    </section>
+      </v-main>
+    </v-layout>
   </div>
 </template>
 
 <style scoped>
 .workspace {
   display: grid;
-  grid-template-columns: clamp(300px, 25vw, 370px) minmax(0, 1fr);
-  grid-template-rows: 1fr;
+  grid-template-rows: auto minmax(0, 1fr);
   height: 100dvh;
 }
 
-.left-pane {
-  position: relative;
-  z-index: 1;
-  overflow: auto;
-}
-
-.main-area {
-  position: relative;
-  overflow: auto;
+/* Let the plot pane scroll instead of squeezing charts beside an open drawer. */
+.plots {
+  min-width: min(360px, 100vw);
 }
 </style>

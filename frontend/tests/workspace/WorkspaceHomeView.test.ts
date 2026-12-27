@@ -34,6 +34,8 @@ async function setup() {
 
 it('renders the three slots with one button and five links', async () => {
   const { home, link, router } = await setup()
+  expect(home.get('header h1').text()).toBe('CityTherm')
+  expect(home.find('header button, header a').exists()).toBe(false)
   expect(
     home.findAll('article').map((card) => card.findAll('strong').map((s) => s.text()))
   ).toEqual([

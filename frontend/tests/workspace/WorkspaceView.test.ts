@@ -107,6 +107,38 @@ it.each(['/workspace/view', '/workspace/view?scenario=S3_3&reference=S0'])(
   }
 )
 
+it('toggles the selectors without remounting the plot or losing the current selection', async () => {
+  const { wrapper, router } = await mountWorkspace({
+    initialUrl: '/workspace/view?plotType=map&scenarios=S3_3&variables=T&mapScales=T:custom:18:36'
+  })
+  const url = router.currentRoute.value.fullPath
+  const plots = wrapper.getComponent(WorkspacePlots).vm
+  const toggle = wrapper.get('header button[aria-label="Toggle plot selectors"]')
+  const drawer = wrapper.get('aside')
+  const group = wrapper.get('button[aria-label="Toggle Atmosphere"]')
+  await group.trigger('click')
+  const expanded = group.attributes('aria-expanded')
+
+  expect(wrapper.get('header h1').text()).toBe('CityTherm')
+  expect(toggle.attributes('aria-controls')).toBe(drawer.attributes('id'))
+  expect(toggle.attributes('aria-expanded')).toBe('true')
+  await toggle.trigger('click')
+  expect(toggle.attributes('aria-expanded')).toBe('false')
+  expect(drawer.attributes('inert')).toBeDefined()
+  expect(wrapper.get('header a[href="/workspace"]').text()).toBe('Home')
+  expect(wrapper.findAll('a[href="/workspace"]')).toHaveLength(1)
+
+  await toggle.trigger('click')
+  await flushPromises()
+  expect(toggle.attributes('aria-expanded')).toBe('true')
+  expect(drawer.attributes('inert')).toBeUndefined()
+  expect(wrapper.get('button[aria-label="Toggle Atmosphere"]').attributes('aria-expanded')).toBe(
+    expanded
+  )
+  expect(wrapper.getComponent(WorkspacePlots).vm).toBe(plots)
+  expect(router.currentRoute.value.fullPath).toBe(url)
+})
+
 it('opens the scenario menu once and leaves the picker flag out of shared links', async () => {
   vi.stubGlobal('visualViewport', new EventTarget())
   const { wrapper, router } = await mountWorkspace({
@@ -117,7 +149,12 @@ it('opens the scenario menu once and leaves the picker flag out of shared links'
   expect(router.currentRoute.value.query.pickScenarios).toBeUndefined()
   select.vm.$emit('update:menu', false)
   await flushPromises()
-  expect(select.props('menu')).toBe(false)
+  const toggle = wrapper.get('header button')
+  await toggle.trigger('click')
+  await toggle.trigger('click')
+  expect(wrapper.getComponent(ScenarioPicker).getComponent({ name: 'VSelect' }).props('menu')).toBe(
+    false
+  )
 })
 
 it('opens the depth profile with soil temperature when variables are omitted', async () => {
