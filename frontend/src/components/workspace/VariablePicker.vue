@@ -20,7 +20,7 @@ const items = computed<CheckboxTreeItem[] | null>(() => {
     children: category.variables.map((variable) => ({
       slug: variable.slug,
       name: variable.label,
-      enabled: variable.disabledReason == null
+      disabledReason: variable.disabledReason
     }))
   }))
 })

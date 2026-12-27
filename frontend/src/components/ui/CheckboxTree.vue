@@ -5,13 +5,10 @@ import { computed, reactive, useId } from 'vue'
 export interface CheckboxTreeChild {
   name: string
   slug: string
-  enabled: boolean
+  disabledReason?: string
 }
 
-export interface CheckboxTreeItem {
-  name: string
-  slug: string
-  disabledReason?: string
+export interface CheckboxTreeItem extends CheckboxTreeChild {
   children: CheckboxTreeChild[]
 }
 
@@ -28,7 +25,11 @@ const opened = reactive<Record<string, boolean>>({
 })
 
 function enabledChildrenSlugs(item: CheckboxTreeItem): string[] {
-  return item.children.filter((child) => child.enabled).map((child) => child.slug)
+  return item.children.filter((child) => child.disabledReason == null).map((child) => child.slug)
+}
+
+function childReasonId(item: CheckboxTreeItem, child: CheckboxTreeChild) {
+  return child.disabledReason != null ? `${treeId}-child-${item.slug}-${child.slug}` : undefined
 }
 
 const groups = computed(() =>
@@ -102,23 +103,31 @@ function toggleGroup(item: CheckboxTreeItem, checked: boolean) {
     </div>
 
     <div v-if="expanded" class="ml-8">
-      <v-checkbox
-        v-for="child in item.children"
-        :key="child.slug"
-        v-model="selected"
-        :value="child.slug"
-        :disabled="!child.enabled"
-        density="compact"
-        color="primary"
-        hide-details
-      >
-        <template #label>
-          <span class="text-body-2">{{ child.name }}</span>
-        </template>
-        <template v-if="$slots['child-append']" #append>
-          <slot name="child-append" :child="child" />
-        </template>
-      </v-checkbox>
+      <template v-for="child in item.children" :key="child.slug">
+        <v-checkbox
+          v-model="selected"
+          :value="child.slug"
+          :disabled="child.disabledReason != null"
+          :aria-describedby="childReasonId(item, child)"
+          density="compact"
+          color="primary"
+          hide-details
+        >
+          <template #label>
+            <span class="text-body-2">{{ child.name }}</span>
+          </template>
+          <template v-if="$slots['child-append']" #append>
+            <slot name="child-append" :child="child" />
+          </template>
+        </v-checkbox>
+        <div
+          v-if="child.disabledReason != null"
+          :id="childReasonId(item, child)"
+          class="disabled-reason ml-8 mb-1 text-caption text-medium-emphasis"
+        >
+          {{ child.disabledReason }}
+        </div>
+      </template>
     </div>
   </div>
 </template>

@@ -39,22 +39,34 @@ export interface VariableGroupOption {
   variables: VariableOption[]
 }
 
-const atGroundPoints = 'Available at 0.2 m points'
-const aboveGroundAndPedestrian = 'Available on maps above ground and at 1.4 m points'
+const atGroundPoints = 'In Time series, choose a 0.2 m canyon point.'
+const swAir = 'Use an above-ground map. In Time series, choose a 1.4 m canyon point.'
 const availabilityDescriptions = new Map<VariableCategorySlug, string>([
-  ['atmospheric', 'Available on above-ground maps, at canyon points and at the building canopy'],
-  ['comfort', aboveGroundAndPedestrian],
-  ['sw_radiation', 'Available on maps above ground and at 0.2 m and 1.4 m points'],
+  [
+    'atmospheric',
+    'Use an above-ground map. In Time series, choose an above-ground canyon point or Building canopy.'
+  ],
+  [
+    'comfort',
+    'Use a map at Pedestrian height (1.4 m) or a vertical map above ground. In Time series, choose a 1.4 m canyon point.'
+  ],
+  [
+    'sw_radiation',
+    'Use an above-ground map. In Time series, choose a canyon point at 0.2 m or 1.4 m.'
+  ],
   ['lw_radiation', atGroundPoints],
   ['ground_surface', atGroundPoints],
   ['heat_fluxes', atGroundPoints],
-  ['facade', 'Available at building façades'],
-  ['roof', 'Available at building roofs'],
-  ['soil', 'Available on maps below ground and at points below ground']
+  ['facade', 'In Time series, choose the windward or leeward Building façade.'],
+  ['roof', 'In Time series, choose Building roof.'],
+  [
+    'soil',
+    'Use an underground map or Depth profile. In Time series, choose an underground canyon point.'
+  ]
 ])
 
 function availabilityDescription(category: VariableCategorySlug): string {
-  return availabilityDescriptions.get(category) ?? 'Unavailable at this location'
+  return availabilityDescriptions.get(category) ?? 'Unavailable for this plot type and location.'
 }
 
 function groupDisabledReason(category: VariableCategorySlug, variables: VariableOption[]) {
@@ -125,9 +137,9 @@ export class VariableCatalog {
     location: LocationSelection | null,
     point: TimeSeriesPoint | null
   ): string | undefined {
-    if (!location) return 'Select a scenario'
+    if (!location) return 'Select a scenario first.'
     const variable = this.variables.get(slug)
-    if (!variable) return 'Unknown variable'
+    if (!variable) return 'This variable is missing from the catalog.'
 
     if (location.mode === 'plane') {
       if (variable.group !== 'surface_level' && variable.group !== 'building_data') {
@@ -135,14 +147,14 @@ export class VariableCatalog {
         if (heights.some((height) => variable.available_at.includes(height))) return undefined
       }
     } else {
-      if (!point) return 'Select a point'
+      if (!point) return 'No point selected under Location.'
       const slugs = location.mode === 'depthPoint' ? point.d : point.v
       if (variable.available_at.includes(point.c[2]) && slugs.includes(slug)) return undefined
     }
 
     // SW radiation combines measurements from the air and the ground surface.
     if (variable.category_slug === 'sw_radiation') {
-      return variable.group === 'surface_level' ? atGroundPoints : aboveGroundAndPedestrian
+      return variable.group === 'surface_level' ? atGroundPoints : swAir
     }
     return availabilityDescription(variable.category_slug)
   }

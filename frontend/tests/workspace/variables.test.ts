@@ -137,18 +137,26 @@ describe('VariableCatalog', () => {
 
   it.each(['unknown', 'toString'])('handles unknown slug %s', (slug) => {
     expect(catalog.getLabel(slug)).toBe(slug)
-    expect(catalog.getDisabledReason(slug, ground, null)).toBe('Unknown variable')
+    expect(catalog.getDisabledReason(slug, ground, null)).toBe(
+      'This variable is missing from the catalog.'
+    )
   })
 
   it('keeps every category and gives disabled groups their location notes', () => {
     const groups = catalog.getAvailableVariables(ground, null)
     expect(groups.map(({ slug, disabledReason }) => [slug, disabledReason])).toEqual([
-      ['comfort', 'Available on maps above ground and at 1.4 m points'],
+      [
+        'comfort',
+        'Use a map at Pedestrian height (1.4 m) or a vertical map above ground. In Time series, choose a 1.4 m canyon point.'
+      ],
       ['atmospheric', undefined],
-      ['ground_surface', 'Available at 0.2 m points'],
-      ['facade', 'Available at building façades'],
-      ['roof', 'Available at building roofs'],
-      ['soil', 'Available on maps below ground and at points below ground']
+      ['ground_surface', 'In Time series, choose a 0.2 m canyon point.'],
+      ['facade', 'In Time series, choose the windward or leeward Building façade.'],
+      ['roof', 'In Time series, choose Building roof.'],
+      [
+        'soil',
+        'Use an underground map or Depth profile. In Time series, choose an underground canyon point.'
+      ]
     ])
     expect(groups[1].variables).toEqual([{ slug: 'T', label: 'Air temperature (°C)' }])
   })
@@ -167,13 +175,13 @@ describe('VariableCatalog', () => {
     expect(mapGroup.disabledReason).toBeUndefined()
     expect(mapGroup.variables.map((v) => v.disabledReason)).toEqual([
       undefined,
-      'Available at 0.2 m points'
+      'In Time series, choose a 0.2 m canyon point.'
     ])
 
     const [pointGroup] = sw.getAvailableVariables({ mode: 'point', point: point.s }, point)
     expect(pointGroup.disabledReason).toBeUndefined()
     expect(pointGroup.variables.map((v) => v.disabledReason)).toEqual([
-      'Available on maps above ground and at 1.4 m points',
+      'Use an above-ground map. In Time series, choose a 1.4 m canyon point.',
       undefined
     ])
 
@@ -182,7 +190,7 @@ describe('VariableCatalog', () => {
       null
     )
     expect(soilGroup.disabledReason).toBe(
-      'Available on maps above ground and at 0.2 m and 1.4 m points'
+      'Use an above-ground map. In Time series, choose a canyon point at 0.2 m or 1.4 m.'
     )
   })
 
@@ -256,6 +264,9 @@ describe('VariableCatalog', () => {
     expect(enabledSlugs({ mode: 'point', point: facade.s }, facade)).toEqual(
       new Set(['$Fac_WallTempNode1Outside'])
     )
+    expect(catalog.getDisabledReason('T', { mode: 'point', point: facade.s }, facade)).toBe(
+      'Use an above-ground map. In Time series, choose an above-ground canyon point or Building canopy.'
+    )
   })
 
   it('uses the depth list independently of the time series list', () => {
@@ -271,12 +282,14 @@ describe('VariableCatalog', () => {
     expect(enabledSlugs(location, underground)).toEqual(new Set(['soil']))
     expect(
       catalog.getDisabledReason('soil', { mode: 'point', point: underground.s }, underground)
-    ).toBe('Available on maps below ground and at points below ground')
+    ).toContain('Depth profile')
   })
 
   it('has no available variables while the selected point is unresolved', () => {
     const groups = catalog.getAvailableVariables({ mode: 'point', point: point.s }, null)
     expect(getEnabledVariableSlugs(groups).size).toBe(0)
-    expect(groups.every((group) => group.disabledReason === 'Select a point')).toBe(true)
+    expect(
+      groups.every((group) => group.disabledReason === 'No point selected under Location.')
+    ).toBe(true)
   })
 })

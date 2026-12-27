@@ -307,7 +307,9 @@ describe('useWorkspace', () => {
       Object.keys(catalogData.categories)
     )
     expect(
-      workspace.availableVariables?.every((group) => group.disabledReason === 'Select a scenario')
+      workspace.availableVariables?.every(
+        (group) => group.disabledReason === 'Select a scenario first.'
+      )
     ).toBe(true)
     expect(workspace.canonicalState).toStrictEqual({ plotType: 'map', scenarios: [] })
     workspace.plotType = 'timeSeries'

@@ -24,8 +24,7 @@ function toTreeItems({ groups, scenarios }: ScenarioCollection): CheckboxTreeIte
     name: group.groupName,
     children: group.scenarios.map((slug) => ({
       slug,
-      name: formatScenario(scenarios[slug]),
-      enabled: true
+      name: formatScenario(scenarios[slug])
     }))
   }))
 }

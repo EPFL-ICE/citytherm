@@ -344,9 +344,43 @@ it('switches between cached point and plane controls with one request per metada
   )
 })
 
+it('distinguishes ground-level maps from 0.2 m time series when selecting SW variables', async () => {
+  const air = { ...catalogData.variables.T, category_slug: 'sw_radiation', units: 'W/m²' }
+  const ground = { ...air, group: 'surface_level', available_at: [0.2] }
+  const { wrapper, router } = await mountWorkspace({
+    initialUrl: '/workspace/view?plotType=map&scenarios=S0&plane=horizontal_ground',
+    overrides: {
+      '/simulation/variablesAttributes.json': {
+        categories: {
+          sw_radiation: { name: 'SW radiation', variables: ['QSWDir', 'QSWDirHor', 'QSWDiffHor'] }
+        },
+        variables: {
+          QSWDir: { ...air, long_name: 'Direct SW radiation' },
+          QSWDirHor: { ...ground, long_name: 'Direct SW radiation, ground' },
+          QSWDiffHor: { ...ground, long_name: 'Diffuse SW radiation, ground' }
+        }
+      }
+    }
+  })
+
+  await wrapper.get('button[aria-label="Toggle SW radiation"]').trigger('click')
+  const group = wrapper.get('.checkbox-tree-item')
+  expect(group.findAll('.disabled-reason')).toHaveLength(2)
+  for (const slug of ['QSWDirHor', 'QSWDiffHor']) {
+    const checkbox = group.get(`input[value="${slug}"]`)
+    expect(checkbox.element).toHaveProperty('disabled', true)
+    const note = group.get(`[id="${checkbox.attributes('aria-describedby')}"]`)
+    expect(note.text()).toBe('In Time series, choose a 0.2 m canyon point.')
+  }
+
+  await group.get('input').setValue(true)
+  await expect.poll(() => router.currentRoute.value.query.variables).toBe('QSWDir')
+  expect(group.get('input[value="QSWDir"]').element).toHaveProperty('checked', true)
+})
+
 it('shows one depth profile per XY position and explains collapsed variable groups', async () => {
   const { wrapper, selectPlot } = await mountWorkspace()
-  const soilNote = 'Available on maps below ground and at points below ground'
+  const soilNote = 'Use an underground map or Depth profile.'
   expect(wrapper.text()).toContain(soilNote)
   expect(wrapper.get('input[value="T"]').element).toHaveProperty('checked', true)
   await selectPlot('Depth profile')
@@ -368,10 +402,11 @@ it('shows one depth profile per XY position and explains collapsed variable grou
   const checkbox = comfort.get('input')
   expect(checkbox.element.disabled).toBe(true)
   const note = comfort.get(`[id="${checkbox.attributes('aria-describedby')}"]`)
-  expect(note.text()).toBe('Available on maps above ground and at 1.4 m points')
+  expect(note.text()).toContain('Pedestrian height (1.4 m)')
+  expect(note.text()).toContain('In Time series, choose a 1.4 m canyon point.')
 
   await selectPlot('Map')
-  expect(wrapper.text()).not.toContain('Available on maps above ground and at 1.4 m points')
+  expect(wrapper.text()).not.toContain(note.text())
   expect(wrapper.get('input[value="T"]').element).toHaveProperty('checked', true)
 })
 
@@ -401,7 +436,7 @@ it('keeps the dependent controls disabled when the last scenario is cleared', as
     true
   )
   expect(wrapper.text()).toContain('Select a scenario')
-  expect(wrapper.text()).not.toContain('Available on maps below ground')
+  expect(wrapper.text()).not.toContain('Use an underground map')
 
   await selectPlot('Time series')
   expectTimeDisabled(true)
