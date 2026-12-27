@@ -17,7 +17,7 @@ import {
   type ScenarioSelection,
   type ScenarioSlug
 } from '@/lib/workspace/scenarios'
-import type { VariableSlug } from '@/lib/workspace/variables'
+import { getEnabledVariableSlugs, type VariableSlug } from '@/lib/workspace/variables'
 import { useTimeSeriesPointsQuery } from '@/queries/workspace/useTimeSeriesPointsQuery'
 import { useVariablesQuery } from '@/queries/workspace/useVariablesQuery'
 import { computed, reactive, ref } from 'vue'
@@ -186,25 +186,31 @@ export function useWorkspace() {
 
   // Variables
 
-  const variablesQuery = useVariablesQuery()
+  const { data: variableCatalog, error: variablesError } = useVariablesQuery()
   const preferredVariables = ref<VariableSlug[]>(['T'])
 
-  const availableVariables = computed<Set<VariableSlug>>(() => {
-    const catalog = variablesQuery.data.value
-    if (!catalog || !mainScenario.value) return new Set()
+  const availableVariables = computed(() => {
+    const catalog = variableCatalog.value
+    if (!catalog) return null
 
-    return catalog.getAvailableSlugs(location.value, selectedPoint.value)
+    return catalog.getAvailableVariables(
+      mainScenario.value ? location.value : null,
+      selectedPoint.value
+    )
   })
+  const enabledVariableSlugs = computed(() =>
+    getEnabledVariableSlugs(availableVariables.value ?? [])
+  )
 
   const variables = computed<VariableSlug[]>({
     get() {
-      return preferredVariables.value.filter((slug) => availableVariables.value.has(slug))
+      return preferredVariables.value.filter((slug) => enabledVariableSlugs.value.has(slug))
     },
 
     set(selection) {
       // Only replace preferences the user can edit at this location.
       const unavailable = preferredVariables.value.filter(
-        (slug) => !availableVariables.value.has(slug)
+        (slug) => !enabledVariableSlugs.value.has(slug)
       )
 
       preferredVariables.value = [...new Set([...unavailable, ...selection])]
@@ -215,7 +221,7 @@ export function useWorkspace() {
 
   function variableFields() {
     // An empty selection is meaningful only once the catalog has loaded.
-    return variablesQuery.data.value ? { variables: [...variables.value] } : {}
+    return variableCatalog.value ? { variables: [...variables.value] } : {}
   }
 
   function mapFields() {
@@ -260,8 +266,8 @@ export function useWorkspace() {
       ('reference' in state ? state.reference : undefined) ?? defaultScenario
     preferredPlane.value = ('plane' in state ? state.plane : undefined) ?? defaultPlane
     preferredTime.value = ('time' in state ? state.time : undefined) ?? defaultTime
-    preferredPoint.value = state.plotType === 'timeSeries' ? (state.point ?? null) : null
-    preferredDepthPoint.value = state.plotType === 'depthProfile' ? (state.point ?? null) : null
+    preferredPoint.value = state.plotType === 'timeSeries' ? state.point ?? null : null
+    preferredDepthPoint.value = state.plotType === 'depthProfile' ? state.point ?? null : null
     const defaults = plotType.value === 'depthProfile' ? ['SoilTemp'] : ['T']
     preferredVariables.value = [...(state.variables ?? defaults)]
   }
@@ -287,7 +293,10 @@ export function useWorkspace() {
 
     time,
 
+    variableCatalog,
+    variablesError,
     availableVariables,
+    enabledVariableSlugs,
     variables
   })
 }

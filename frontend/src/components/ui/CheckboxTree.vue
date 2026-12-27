@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { mdiChevronDown, mdiChevronRight } from '@mdi/js'
-import { reactive } from 'vue'
+import { computed, reactive, useId } from 'vue'
 
 export interface CheckboxTreeChild {
   name: string
@@ -11,6 +11,7 @@ export interface CheckboxTreeChild {
 export interface CheckboxTreeItem {
   name: string
   slug: string
+  disabledReason?: string
   children: CheckboxTreeChild[]
 }
 
@@ -20,6 +21,7 @@ const props = defineProps<{
 }>()
 
 const selected = defineModel<string[]>({ required: true })
+const treeId = useId()
 
 const opened = reactive<Record<string, boolean>>({
   ...props.initiallyOpen
@@ -29,16 +31,24 @@ function enabledChildrenSlugs(item: CheckboxTreeItem): string[] {
   return item.children.filter((child) => child.enabled).map((child) => child.slug)
 }
 
-function parentCheckboxState(item: CheckboxTreeItem) {
-  const enabled = enabledChildrenSlugs(item)
-  const checked = enabled.filter((slug) => selected.value.includes(slug))
+const groups = computed(() =>
+  props.items.map((item) => {
+    const enabled = enabledChildrenSlugs(item)
+    const checked = enabled.filter((slug) => selected.value.includes(slug))
+    const disabled = enabled.length === 0
 
-  return {
-    disabled: enabled.length === 0,
-    modelValue: enabled.length > 0 && checked.length === enabled.length,
-    indeterminate: checked.length > 0 && checked.length < enabled.length
-  }
-}
+    return {
+      item,
+      expanded: !disabled && !!opened[item.slug],
+      reasonId: disabled && item.disabledReason ? `${treeId}-reason-${item.slug}` : undefined,
+      checkbox: {
+        disabled,
+        modelValue: !disabled && checked.length === enabled.length,
+        indeterminate: checked.length > 0 && checked.length < enabled.length
+      }
+    }
+  })
+)
 
 function toggleGroup(item: CheckboxTreeItem, checked: boolean) {
   const slugs = enabledChildrenSlugs(item)
@@ -52,12 +62,17 @@ function toggleGroup(item: CheckboxTreeItem, checked: boolean) {
 </script>
 
 <template>
-  <div v-for="item in props.items" :key="item.slug" class="checkbox-tree-item">
+  <div
+    v-for="{ item, expanded, reasonId, checkbox } in groups"
+    :key="item.slug"
+    class="checkbox-tree-item"
+  >
     <div class="d-flex align-center">
       <v-btn
-        :icon="opened[item.slug] ? mdiChevronDown : mdiChevronRight"
+        :icon="expanded ? mdiChevronDown : mdiChevronRight"
+        :disabled="checkbox.disabled"
         :aria-label="`Toggle ${item.name}`"
-        :aria-expanded="opened[item.slug] ?? false"
+        :aria-expanded="expanded"
         variant="text"
         density="compact"
         size="small"
@@ -65,7 +80,8 @@ function toggleGroup(item: CheckboxTreeItem, checked: boolean) {
       />
 
       <v-checkbox
-        v-bind="parentCheckboxState(item)"
+        v-bind="checkbox"
+        :aria-describedby="reasonId"
         density="compact"
         color="primary"
         hide-details
@@ -77,7 +93,15 @@ function toggleGroup(item: CheckboxTreeItem, checked: boolean) {
       </v-checkbox>
     </div>
 
-    <div v-if="opened[item.slug]" class="ml-8">
+    <div
+      v-if="reasonId"
+      :id="reasonId"
+      class="disabled-reason ml-8 mb-1 text-caption text-medium-emphasis"
+    >
+      {{ item.disabledReason }}
+    </div>
+
+    <div v-if="expanded" class="ml-8">
       <v-checkbox
         v-for="child in item.children"
         :key="child.slug"
@@ -98,3 +122,9 @@ function toggleGroup(item: CheckboxTreeItem, checked: boolean) {
     </div>
   </div>
 </template>
+
+<style scoped>
+.disabled-reason {
+  text-wrap: balance;
+}
+</style>

@@ -151,9 +151,13 @@ it('restores a difference map and keeps workspace changes in one history entry',
   }
   await expectQuery(initial)
   expect(router.currentRoute.value.hash).toBe('')
+  expect(wrapper.find('[aria-label="Loading variables"]').exists()).toBe(true)
+  expect(wrapper.find('.checkbox-tree-item').exists()).toBe(false)
 
   resolveCatalog(catalogData)
   await expectQuery({ ...initial, variables: 'SoilTemp' })
+  expect(wrapper.find('[aria-label="Loading variables"]').exists()).toBe(false)
+  expect(wrapper.find('.checkbox-tree-item').exists()).toBe(true)
 
   await selectPlot('Map')
   wrapper.getComponent(ScenarioPicker).vm.$emit('update:modelValue', {
@@ -340,8 +344,11 @@ it('switches between cached point and plane controls with one request per metada
   )
 })
 
-it('shows one depth profile per XY position and keeps unavailable variables disabled', async () => {
+it('shows one depth profile per XY position and explains collapsed variable groups', async () => {
   const { wrapper, selectPlot } = await mountWorkspace()
+  const soilNote = 'Available on maps below ground and at points below ground'
+  expect(wrapper.text()).toContain(soilNote)
+  expect(wrapper.get('input[value="T"]').element).toHaveProperty('checked', true)
   await selectPlot('Depth profile')
 
   const pointSelect = wrapper.getComponent(TimeSeriesPointPicker).getComponent({ name: 'VSelect' })
@@ -349,10 +356,32 @@ it('shows one depth profile per XY position and keeps unavailable variables disa
     { value: 'underground', title: 'Windward', props: { subtitle: 'Soil temperature' } },
     { value: 'leeward', title: 'Leeward', props: { subtitle: 'Soil temperature' } }
   ])
-  expect(wrapper.get('input[value="T"]').element).toHaveProperty('disabled', true)
-  expect(wrapper.get('input[value="PET"]').element).toHaveProperty('disabled', true)
-  expect(wrapper.text()).toContain('Air temperature (°C)')
-  expect(wrapper.text()).toContain('PET (°C)')
+  expect(wrapper.text()).not.toContain(soilNote)
+  expect(wrapper.find('input[value="T"]').exists()).toBe(false)
+  expect(wrapper.find('input[value="PET"]').exists()).toBe(false)
+  const toggle = wrapper.get('button[aria-label="Toggle Thermal comfort"]')
+  expect(toggle.attributes('aria-expanded')).toBe('false')
+  expect(toggle.element).toHaveProperty('disabled', true)
+  const comfort = wrapper
+    .findAll('.checkbox-tree-item')
+    .find((group) => group.text().includes('Thermal comfort'))!
+  const checkbox = comfort.get('input')
+  expect(checkbox.element.disabled).toBe(true)
+  const note = comfort.get(`[id="${checkbox.attributes('aria-describedby')}"]`)
+  expect(note.text()).toBe('Available on maps above ground and at 1.4 m points')
+
+  await selectPlot('Map')
+  expect(wrapper.text()).not.toContain('Available on maps above ground and at 1.4 m points')
+  expect(wrapper.get('input[value="T"]').element).toHaveProperty('checked', true)
+})
+
+it('shows a catalog error in place of the variable picker', async () => {
+  const { wrapper } = await mountWorkspace({
+    overrides: { '/simulation/variablesAttributes.json': undefined }
+  })
+  expect(wrapper.text()).toContain('Could not load variables.')
+  expect(wrapper.find('[aria-label="Loading variables"]').exists()).toBe(false)
+  expect(wrapper.find('.checkbox-tree-item').exists()).toBe(false)
 })
 
 it('keeps the dependent controls disabled when the last scenario is cleared', async () => {
@@ -367,7 +396,12 @@ it('keeps the dependent controls disabled when the last scenario is cleared', as
     .toBe('/workspace/view?plotType=map&scenarios=')
   expectTimeDisabled(true)
   expect(wrapper.getComponent(PlanePicker).get('input').element.disabled).toBe(true)
-  expect(wrapper.get('input[value="T"]').element).toHaveProperty('disabled', true)
+  expect(wrapper.get('button[aria-label="Toggle Atmosphere"]').element).toHaveProperty(
+    'disabled',
+    true
+  )
+  expect(wrapper.text()).toContain('Select a scenario')
+  expect(wrapper.text()).not.toContain('Available on maps below ground')
 
   await selectPlot('Time series')
   expectTimeDisabled(true)

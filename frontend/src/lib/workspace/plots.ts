@@ -2,7 +2,6 @@ import type { Workspace } from '@/composables/useWorkspace'
 import { getSimulationPlaneAvailableTimeSlots } from '@/lib/simulation/simulationResultPlanesUtils'
 import { removePointHeight } from './locations'
 import type { ScenarioCatalog, ScenarioSelection } from './scenarios'
-import type { VariableCatalog } from './variables'
 
 export const plotTypes = {
   map: 'Map',
@@ -37,21 +36,17 @@ function getLocationSummary(workspace: Workspace): string | undefined {
   return workspace.locationMode === 'depthPoint' ? removePointHeight(point.n) : point.n
 }
 
-export function getPlotSummary(
-  workspace: Workspace,
-  scenarios: ScenarioCatalog,
-  variables: VariableCatalog
-): string {
+export function getPlotSummary(workspace: Workspace, scenarios: ScenarioCatalog): string {
   const plotType = plotTypes[workspace.plotType]
-  if (!workspace.mainScenario) return plotType
+  if (!workspace.mainScenario || !workspace.variableCatalog) return plotType
 
   const time =
     workspace.locationMode === 'plane'
       ? timeSlots.find((slot) => slot.timeSlug === workspace.time)?.label
       : undefined
-  const names = variables.collapseVariableNamesIntoFullGroups(
+  const names = workspace.variableCatalog.collapseVariableNamesIntoFullGroups(
     workspace.variables,
-    workspace.availableVariables
+    workspace.enabledVariableSlugs
   )
 
   return [

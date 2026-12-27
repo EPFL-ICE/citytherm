@@ -135,6 +135,7 @@ it('shares planes between maps and differences, and reloads only changed resourc
     'Map · S3.3, S0 · Horizontal - Pedestrian height (1.4 m) · 12:00 · Air temperature'
   )
   expect(wrapper.findComponent(MapPlotCollection).exists()).toBe(true)
+  expect(wrapper.get('h3').text()).toBe('Air temperature (°C)')
   expect(wrapper.findComponent(DifferenceMapPlotCollection).exists()).toBe(false)
   expect(wrapper.findAll('h4').map((heading) => heading.text())).toEqual([
     'S3.3 — Grass Cover',
@@ -222,6 +223,8 @@ it('keeps cached time series when scenarios change and renders depth separately'
   await flushPromises()
   expect(wrapper.get('h2').text()).toBe('Depth profile · S3.3 · Windward · Soil temperature')
   expect(wrapper.findComponent(DepthProfilePlotCollection).exists()).toBe(true)
+  expect(wrapper.get('h3').text()).toBe('Soil temperature (°C)')
+  expect(wrapper.getComponent(DepthChart).props('axisX').name).toBe('Soil temperature (°C)')
   expect(wrapper.find('v-switch-stub[label="Limit depth axis to 2 m"]').exists()).toBe(true)
   expect(wrapper.getComponent(DepthChart).props('series')).toEqual([
     { name: '12:00', data: [[18, 0.25]] }

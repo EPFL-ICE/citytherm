@@ -1,5 +1,5 @@
 import type { LocationSelection, TimeSeriesPoint } from '@/lib/workspace/locations'
-import { VariableCatalog } from '@/lib/workspace/variables'
+import { getEnabledVariableSlugs, VariableCatalog } from '@/lib/workspace/variables'
 import { describe, expect, it } from 'vitest'
 
 const catalog = new VariableCatalog({
@@ -70,6 +70,10 @@ const point: TimeSeriesPoint = {
   d: []
 }
 
+function enabledSlugs(location: LocationSelection, point: TimeSeriesPoint | null) {
+  return getEnabledVariableSlugs(catalog.getAvailableVariables(location, point))
+}
+
 describe('VariableCatalog', () => {
   it('preserves category names and order from the exporter', () => {
     expect(catalog.categories.map((category) => category.name)).toEqual([
@@ -133,18 +137,64 @@ describe('VariableCatalog', () => {
 
   it.each(['unknown', 'toString'])('handles unknown slug %s', (slug) => {
     expect(catalog.getLabel(slug)).toBe(slug)
-    expect(catalog.isAvailable(slug, ground, null)).toBe(false)
+    expect(catalog.getDisabledReason(slug, ground, null)).toBe('Unknown variable')
+  })
+
+  it('keeps every category and gives disabled groups their location notes', () => {
+    const groups = catalog.getAvailableVariables(ground, null)
+    expect(groups.map(({ slug, disabledReason }) => [slug, disabledReason])).toEqual([
+      ['comfort', 'Available on maps above ground and at 1.4 m points'],
+      ['atmospheric', undefined],
+      ['ground_surface', 'Available at 0.2 m points'],
+      ['facade', 'Available at building façades'],
+      ['roof', 'Available at building roofs'],
+      ['soil', 'Available on maps below ground and at points below ground']
+    ])
+    expect(groups[1].variables).toEqual([{ slug: 'T', label: 'Air temperature (°C)' }])
+  })
+
+  it('only explains SW radiation as a group when neither air nor surface is available', () => {
+    const shared = { units: 'W/m²', available_at: [0.2], category_slug: 'sw_radiation' }
+    const sw = new VariableCatalog({
+      categories: { sw_radiation: { name: 'SW radiation', variables: ['air', 'surface'] } },
+      variables: {
+        air: { ...shared, long_name: 'Air' },
+        surface: { ...shared, long_name: 'Surface', group: 'surface_level' }
+      }
+    })
+
+    const [mapGroup] = sw.getAvailableVariables(ground, null)
+    expect(mapGroup.disabledReason).toBeUndefined()
+    expect(mapGroup.variables.map((v) => v.disabledReason)).toEqual([
+      undefined,
+      'Available at 0.2 m points'
+    ])
+
+    const [pointGroup] = sw.getAvailableVariables({ mode: 'point', point: point.s }, point)
+    expect(pointGroup.disabledReason).toBeUndefined()
+    expect(pointGroup.variables.map((v) => v.disabledReason)).toEqual([
+      'Available on maps above ground and at 1.4 m points',
+      undefined
+    ])
+
+    const [soilGroup] = sw.getAvailableVariables(
+      { mode: 'plane', plane: 'horizontal_underground' },
+      null
+    )
+    expect(soilGroup.disabledReason).toBe(
+      'Available on maps above ground and at 0.2 m and 1.4 m points'
+    )
   })
 
   it('matches any plane height while excluding surface and building groups', () => {
     const vertical: LocationSelection = { mode: 'plane', plane: 'vertical_mid_canyon' }
-    expect(catalog.getAvailableSlugs(ground, null)).toEqual(new Set(['T']))
-    expect(catalog.getAvailableSlugs(vertical, null)).toEqual(new Set(['T', 'PET']))
+    expect(enabledSlugs(ground, null)).toEqual(new Set(['T']))
+    expect(enabledSlugs(vertical, null)).toEqual(new Set(['T', 'PET']))
   })
 
   it('requires both the point height and membership in its time series list', () => {
     const location: LocationSelection = { mode: 'point', point: point.s }
-    expect(catalog.getAvailableSlugs(location, point)).toEqual(new Set(['T', 'surface']))
+    expect(enabledSlugs(location, point)).toEqual(new Set(['T', 'surface']))
   })
 
   it.each([8, 15])('supports atmospheric variables at %s m', (height) => {
@@ -162,7 +212,7 @@ describe('VariableCatalog', () => {
       point: canyon.s
     }
 
-    expect(catalog.getAvailableSlugs(location, canyon)).toEqual(new Set(['T']))
+    expect(enabledSlugs(location, canyon)).toEqual(new Set(['T']))
   })
 
   it.each([16, 30])('supports roof variables at %s m', (height) => {
@@ -180,9 +230,7 @@ describe('VariableCatalog', () => {
       point: roof.s
     }
 
-    expect(catalog.getAvailableSlugs(location, roof)).toEqual(
-      new Set(['ZFac_WallTempNode1Outside'])
-    )
+    expect(enabledSlugs(location, roof)).toEqual(new Set(['ZFac_WallTempNode1Outside']))
   })
 
   it('distinguishes façade and air variables at identical coordinates', () => {
@@ -204,8 +252,8 @@ describe('VariableCatalog', () => {
       d: []
     }
 
-    expect(catalog.getAvailableSlugs({ mode: 'point', point: air.s }, air)).toEqual(new Set(['T']))
-    expect(catalog.getAvailableSlugs({ mode: 'point', point: facade.s }, facade)).toEqual(
+    expect(enabledSlugs({ mode: 'point', point: air.s }, air)).toEqual(new Set(['T']))
+    expect(enabledSlugs({ mode: 'point', point: facade.s }, facade)).toEqual(
       new Set(['$Fac_WallTempNode1Outside'])
     )
   })
@@ -220,13 +268,15 @@ describe('VariableCatalog', () => {
       d: ['soil', 'T']
     }
     const location: LocationSelection = { mode: 'depthPoint', point: underground.s }
-    expect(catalog.getAvailableSlugs(location, underground)).toEqual(new Set(['soil']))
-    expect(catalog.isAvailable('soil', { mode: 'point', point: underground.s }, underground)).toBe(
-      false
-    )
+    expect(enabledSlugs(location, underground)).toEqual(new Set(['soil']))
+    expect(
+      catalog.getDisabledReason('soil', { mode: 'point', point: underground.s }, underground)
+    ).toBe('Available on maps below ground and at points below ground')
   })
 
   it('has no available variables while the selected point is unresolved', () => {
-    expect(catalog.getAvailableSlugs({ mode: 'point', point: point.s }, null).size).toBe(0)
+    const groups = catalog.getAvailableVariables({ mode: 'point', point: point.s }, null)
+    expect(getEnabledVariableSlugs(groups).size).toBe(0)
+    expect(groups.every((group) => group.disabledReason === 'Select a point')).toBe(true)
   })
 })

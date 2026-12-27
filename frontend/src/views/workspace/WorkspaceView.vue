@@ -75,11 +75,11 @@ watch(
       <v-sheet border class="pa-2">
         <h3>5 &nbsp; Variables</h3>
 
-        <div class="text-body-2 text-medium-emphasis">
-          Tick a group or open it to tick single variables
-        </div>
-
-        <VariablePicker v-model="workspace.variables" :available="workspace.availableVariables" />
+        <VariablePicker
+          v-model="workspace.variables"
+          :available="workspace.availableVariables"
+          :error="workspace.variablesError"
+        />
       </v-sheet>
     </v-sheet>
 

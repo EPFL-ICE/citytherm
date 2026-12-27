@@ -9,7 +9,7 @@ const catalog = shallowRef<VariableCatalog>()
 const pointsByScenario = shallowRef<Record<string, TimeSeriesPoint[]>>({})
 
 vi.mock('@/queries/workspace/useVariablesQuery', () => ({
-  useVariablesQuery: () => ({ data: catalog })
+  useVariablesQuery: () => ({ data: catalog, error: null })
 }))
 
 vi.mock('@/queries/workspace/useTimeSeriesPointsQuery', () => ({
@@ -287,9 +287,12 @@ describe('useWorkspace', () => {
       plane: underground.p,
       time: 'time_12'
     }
+    expect(workspace.availableVariables).toBeNull()
+    expect(workspace.enabledVariableSlugs.size).toBe(0)
     expect(workspace.canonicalState).toStrictEqual(map)
 
     catalog.value = new VariableCatalog(catalogData)
+    expect(workspace.availableVariables).toHaveLength(3)
     expect(workspace.canonicalState).toStrictEqual({ ...map, variables: [] })
   })
 
@@ -299,7 +302,13 @@ describe('useWorkspace', () => {
     workspace.scenarios = { mode: 'multiple', scenarios: [] }
     expect(workspace.mainScenario).toBeNull()
     expect(workspace.availablePlanes).toEqual([])
-    expect(workspace.availableVariables.size).toBe(0)
+    expect(workspace.enabledVariableSlugs.size).toBe(0)
+    expect(workspace.availableVariables?.map((group) => group.slug)).toEqual(
+      Object.keys(catalogData.categories)
+    )
+    expect(
+      workspace.availableVariables?.every((group) => group.disabledReason === 'Select a scenario')
+    ).toBe(true)
     expect(workspace.canonicalState).toStrictEqual({ plotType: 'map', scenarios: [] })
     workspace.plotType = 'timeSeries'
     expect(workspace.availablePoints).toEqual([])

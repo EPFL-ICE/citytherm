@@ -26,6 +26,57 @@ export interface CatalogCategory extends VariableCategory {
   slug: VariableCategorySlug
 }
 
+export interface VariableOption {
+  slug: VariableSlug
+  label: string
+  disabledReason?: string
+}
+
+export interface VariableGroupOption {
+  slug: VariableCategorySlug
+  name: string
+  disabledReason?: string
+  variables: VariableOption[]
+}
+
+const atGroundPoints = 'Available at 0.2 m points'
+const aboveGroundAndPedestrian = 'Available on maps above ground and at 1.4 m points'
+const availabilityDescriptions = new Map<VariableCategorySlug, string>([
+  ['atmospheric', 'Available on above-ground maps, at canyon points and at the building canopy'],
+  ['comfort', aboveGroundAndPedestrian],
+  ['sw_radiation', 'Available on maps above ground and at 0.2 m and 1.4 m points'],
+  ['lw_radiation', atGroundPoints],
+  ['ground_surface', atGroundPoints],
+  ['heat_fluxes', atGroundPoints],
+  ['facade', 'Available at building façades'],
+  ['roof', 'Available at building roofs'],
+  ['soil', 'Available on maps below ground and at points below ground']
+])
+
+function availabilityDescription(category: VariableCategorySlug): string {
+  return availabilityDescriptions.get(category) ?? 'Unavailable at this location'
+}
+
+function groupDisabledReason(category: VariableCategorySlug, variables: VariableOption[]) {
+  if (variables.some((variable) => variable.disabledReason == null)) return undefined
+
+  // Mixed groups need the description covering all their locations.
+  const reason = variables[0]?.disabledReason
+  return reason && variables.every((variable) => variable.disabledReason === reason)
+    ? reason
+    : availabilityDescription(category)
+}
+
+export function getEnabledVariableSlugs(groups: VariableGroupOption[]): Set<VariableSlug> {
+  const enabled = new Set<VariableSlug>()
+  for (const group of groups) {
+    for (const variable of group.variables) {
+      if (variable.disabledReason == null) enabled.add(variable.slug)
+    }
+  }
+  return enabled
+}
+
 export class VariableCatalog {
   private readonly variables: Map<VariableSlug, VariableAttributes>
 
@@ -69,31 +120,50 @@ export class VariableCatalog {
     })
   }
 
-  isAvailable(
+  getDisabledReason(
     slug: VariableSlug,
-    location: LocationSelection,
+    location: LocationSelection | null,
     point: TimeSeriesPoint | null
-  ): boolean {
+  ): string | undefined {
+    if (!location) return 'Select a scenario'
     const variable = this.variables.get(slug)
-    if (!variable) return false
+    if (!variable) return 'Unknown variable'
 
     if (location.mode === 'plane') {
-      if (variable.group === 'surface_level') return false
-      if (variable.group === 'building_data') return false
-
-      const heights = getPlaneAvailableHeightLevels(location.plane)
-      return heights.some((height) => variable.available_at.includes(height))
+      if (variable.group !== 'surface_level' && variable.group !== 'building_data') {
+        const heights = getPlaneAvailableHeightLevels(location.plane)
+        if (heights.some((height) => variable.available_at.includes(height))) return undefined
+      }
+    } else {
+      if (!point) return 'Select a point'
+      const slugs = location.mode === 'depthPoint' ? point.d : point.v
+      if (variable.available_at.includes(point.c[2]) && slugs.includes(slug)) return undefined
     }
 
-    if (!point || !variable.available_at.includes(point.c[2])) return false
-
-    const availableVariables = location.mode === 'depthPoint' ? point.d : point.v
-    return availableVariables.includes(slug)
+    // SW radiation combines measurements from the air and the ground surface.
+    if (variable.category_slug === 'sw_radiation') {
+      return variable.group === 'surface_level' ? atGroundPoints : aboveGroundAndPedestrian
+    }
+    return availabilityDescription(variable.category_slug)
   }
 
-  getAvailableSlugs(location: LocationSelection, point: TimeSeriesPoint | null): Set<VariableSlug> {
-    return new Set(
-      [...this.variables.keys()].filter((slug) => this.isAvailable(slug, location, point))
-    )
+  getAvailableVariables(
+    location: LocationSelection | null,
+    point: TimeSeriesPoint | null
+  ): VariableGroupOption[] {
+    return this.categories.map((category) => {
+      const variables = category.variables.map((slug) => ({
+        slug,
+        label: this.getLabel(slug),
+        disabledReason: this.getDisabledReason(slug, location, point)
+      }))
+
+      return {
+        slug: category.slug,
+        name: category.name,
+        variables,
+        disabledReason: groupDisabledReason(category.slug, variables)
+      }
+    })
   }
 }

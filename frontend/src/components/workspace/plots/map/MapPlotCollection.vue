@@ -1,26 +1,23 @@
 <script setup lang="ts">
 import type { SimulationPlanePreset } from '@/lib/simulation/simulationResultPlanesUtils'
 import type { ScenarioSlug } from '@/lib/workspace/scenarios'
-import type { VariableSlug } from '@/lib/workspace/variables'
-import { useVariablesQuery } from '@/queries/workspace/useVariablesQuery'
+import type { VariableOption } from '@/lib/workspace/variables'
 import MapPlotRow from './MapPlotRow.vue'
 
 defineProps<{
   scenarios: ScenarioSlug[]
-  variables: VariableSlug[]
+  variables: VariableOption[]
   plane: SimulationPlanePreset
   time: string
 }>()
-
-const { data: catalog } = useVariablesQuery()
 </script>
 
 <template>
   <div class="collection">
-    <section v-for="variable in variables" :key="variable">
-      <h3 class="mb-3">{{ catalog?.getLabel(variable) ?? variable }}</h3>
+    <section v-for="{ slug, label } in variables" :key="slug">
+      <h3 class="mb-3">{{ label }}</h3>
 
-      <MapPlotRow :variable="variable" :scenarios="scenarios" :plane="plane" :time="time" />
+      <MapPlotRow :variable="slug" :scenarios="scenarios" :plane="plane" :time="time" />
     </section>
   </div>
 </template>

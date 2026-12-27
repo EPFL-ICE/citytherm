@@ -1,18 +1,15 @@
 <script setup lang="ts">
-import type { VariableSlug } from '@/lib/workspace/variables'
-import { useVariablesQuery } from '@/queries/workspace/useVariablesQuery'
+import type { VariableOption, VariableSlug } from '@/lib/workspace/variables'
 
-defineProps<{ variables: VariableSlug[] }>()
-defineSlots<{ default(props: { variable: VariableSlug }): unknown }>()
-
-const { data: catalog } = useVariablesQuery()
+defineProps<{ variables: VariableOption[] }>()
+defineSlots<{ default(props: { variable: VariableSlug; label: string }): unknown }>()
 </script>
 
 <template>
   <div class="plots">
-    <section v-for="variable in variables" :key="variable">
-      <h3 class="mb-3">{{ catalog?.getLabel(variable) ?? variable }}</h3>
-      <slot :variable="variable" />
+    <section v-for="{ slug, label } in variables" :key="slug">
+      <h3 class="mb-3">{{ label }}</h3>
+      <slot :variable="slug" :label="label" />
     </section>
   </div>
 </template>

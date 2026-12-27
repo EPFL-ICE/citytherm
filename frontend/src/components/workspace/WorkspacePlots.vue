@@ -2,7 +2,6 @@
 import type { Workspace } from '@/composables/useWorkspace'
 import { getPlotSummary, plotTypes } from '@/lib/workspace/plots'
 import { useScenariosQuery } from '@/queries/workspace/useScenariosQuery'
-import { useVariablesQuery } from '@/queries/workspace/useVariablesQuery'
 import { computed } from 'vue'
 import DepthProfilePlotCollection from './plots/depthProfile/DepthProfilePlotCollection.vue'
 import DifferenceMapPlotCollection from './plots/differenceMap/DifferenceMapPlotCollection.vue'
@@ -12,16 +11,19 @@ import TimeSeriesPlotCollection from './plots/timeSeries/TimeSeriesPlotCollectio
 const { workspace } = defineProps<{ workspace: Workspace }>()
 
 const { data: scenarioCatalog } = useScenariosQuery()
-const variablesQuery = useVariablesQuery()
 
 const selection = computed(() => workspace.scenarios)
-const summary = computed(() => {
-  const scenarios = scenarioCatalog.value
-  const variables = variablesQuery.data.value
-  if (!scenarios || !variables) return plotTypes[workspace.plotType]
-
-  return getPlotSummary(workspace, scenarios, variables)
-})
+const summary = computed(() =>
+  scenarioCatalog.value
+    ? getPlotSummary(workspace, scenarioCatalog.value)
+    : plotTypes[workspace.plotType]
+)
+const plotVariables = computed(() =>
+  workspace.variables.map((slug) => ({
+    slug,
+    label: workspace.variableCatalog?.getLabel(slug) ?? slug
+  }))
+)
 </script>
 
 <template>
@@ -29,7 +31,8 @@ const summary = computed(() => {
     <h2 class="mb-6">{{ summary }}</h2>
 
     <v-empty-state v-if="!workspace.mainScenario" title="Select at least one scenario" />
-    <v-progress-linear v-else-if="variablesQuery.isLoading.value" indeterminate />
+    <v-empty-state v-else-if="workspace.variablesError" title="Could not load variables." />
+    <v-progress-linear v-else-if="workspace.availableVariables === null" indeterminate />
     <v-empty-state
       v-else-if="workspace.locationMode !== 'plane' && !workspace.point"
       title="No point selected"
@@ -39,7 +42,7 @@ const summary = computed(() => {
     <MapPlotCollection
       v-else-if="workspace.plotType === 'map' && selection.mode === 'multiple'"
       :scenarios="selection.scenarios"
-      :variables="workspace.variables"
+      :variables="plotVariables"
       :plane="workspace.plane"
       :time="workspace.time"
     />
@@ -48,7 +51,7 @@ const summary = computed(() => {
       v-else-if="workspace.plotType === 'differenceMap' && selection.mode === 'compareToReference'"
       :scenario="selection.scenario"
       :reference="selection.reference"
-      :variables="workspace.variables"
+      :variables="plotVariables"
       :plane="workspace.plane"
       :time="workspace.time"
     />
@@ -58,7 +61,7 @@ const summary = computed(() => {
         workspace.plotType === 'timeSeries' && selection.mode === 'multiple' && workspace.point
       "
       :scenarios="selection.scenarios"
-      :variables="workspace.variables"
+      :variables="plotVariables"
       :point="workspace.point"
     />
 
@@ -67,7 +70,7 @@ const summary = computed(() => {
         workspace.plotType === 'depthProfile' && selection.mode === 'single' && workspace.point
       "
       :scenario="selection.scenario"
-      :variables="workspace.variables"
+      :variables="plotVariables"
       :point="workspace.point"
     />
   </div>

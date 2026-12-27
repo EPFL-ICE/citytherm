@@ -4,11 +4,9 @@ import QueryState from '@/components/ui/QueryState.vue'
 import { toDepthChart } from '@/lib/workspace/depthProfile'
 import type { PointParams } from '@/lib/workspace/results'
 import { useDepthProfileQuery } from '@/queries/workspace/useDepthProfileQuery'
-import { useVariablesQuery } from '@/queries/workspace/useVariablesQuery'
 import { computed, ref } from 'vue'
 
-const props = defineProps<PointParams>()
-const { data: catalog } = useVariablesQuery()
+const props = defineProps<PointParams & { label: string }>()
 const depthQuery = useDepthProfileQuery(() => props)
 
 const cutAt2m = ref(true)
@@ -18,7 +16,7 @@ const chart = computed(() => {
   if (!result) return null
 
   return toDepthChart(result, {
-    label: catalog.value?.getLabel(props.variable) ?? props.variable,
+    label: props.label,
     cutAt2m: cutAt2m.value,
     inferMinMax: inferMinMax.value
   })

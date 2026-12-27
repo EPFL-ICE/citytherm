@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import type { TimeSeriesPointSlug } from '@/lib/workspace/locations'
 import type { ScenarioSlug } from '@/lib/workspace/scenarios'
-import type { VariableSlug } from '@/lib/workspace/variables'
+import type { VariableOption } from '@/lib/workspace/variables'
 import VariablePlotGrid from '../VariablePlotGrid.vue'
 import TimeSeriesPlot from './TimeSeriesPlot.vue'
 
 defineProps<{
   scenarios: ScenarioSlug[]
-  variables: VariableSlug[]
+  variables: VariableOption[]
   point: TimeSeriesPointSlug
 }>()
 </script>
