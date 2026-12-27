@@ -17,9 +17,7 @@ const planeQuery = usePlaneQuery(() => props)
 
 const dataRange = computed(() => {
   const state = planeQuery.state.value
-  if (state.status !== 'success') return null
-
-  return state.data.range?.padIfConstant() ?? null
+  return state.status === 'success' ? state.data.range : null
 })
 
 watch(dataRange, (range) => emit('dataRange', range), { immediate: true })
@@ -33,7 +31,8 @@ onBeforeUnmount(() => emit('dataRange', null))
         :matrix="data"
         :plane="plane"
         :variable="variable"
-        :custom-range="customRange ?? dataRange ?? undefined"
+        :custom-range="customRange"
+        reset-visual-map-range-on-bounds-change
       />
     </template>
   </QueryState>

@@ -1,3 +1,4 @@
+import type { ExpectedValueRange } from '@/lib/simulation/graphAxis'
 import { getPlaneAvailableHeightLevels } from '@/lib/simulation/simulationResultPlanesUtils'
 import type { LocationSelection, TimeSeriesPoint } from './locations'
 
@@ -7,6 +8,8 @@ export type VariableCategorySlug = string
 export interface VariableAttributes {
   long_name: string
   units: string
+  valid_min?: number
+  valid_max?: number
   available_at: number[]
   group?: string
   category_slug: VariableCategorySlug
@@ -105,6 +108,22 @@ export class VariableCatalog {
 
   getName(slug: VariableSlug): string {
     return this.variables.get(slug)?.long_name ?? slug
+  }
+
+  getCustomRange(slug: VariableSlug): ExpectedValueRange | undefined {
+    const variable = this.variables.get(slug)
+    const min = variable?.valid_min
+    const max = variable?.valid_max
+    if (
+      min == null ||
+      max == null ||
+      !Number.isFinite(min) ||
+      !Number.isFinite(max) ||
+      min >= max
+    ) {
+      return undefined
+    }
+    return { min, max }
   }
 
   getLabel(slug: VariableSlug): string {

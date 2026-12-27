@@ -35,6 +35,7 @@ const props = defineProps<{
   }
   colormap?: string[]
   resetVisualMapRangeOnDataChange?: boolean
+  resetVisualMapRangeOnBoundsChange?: boolean
 }>()
 
 echarts.use([
@@ -90,6 +91,9 @@ const specialData = computed(() => {
     }))
 })
 
+const visualMin = computed(() => props.overrideMinMax?.min ?? props.expectedValueRange?.min ?? 0)
+const visualMax = computed(() => props.overrideMinMax?.max ?? props.expectedValueRange?.max ?? 100)
+
 const chartOptions = computed<EChartsOption>(() => {
   return {
     tooltip: {
@@ -135,8 +139,8 @@ const chartOptions = computed<EChartsOption>(() => {
       inverse: props.axisY.inversed ?? false
     },
     visualMap: {
-      min: props.overrideMinMax?.min ?? props.expectedValueRange?.min ?? 0,
-      max: props.overrideMinMax?.max ?? props.expectedValueRange?.max ?? 100,
+      min: visualMin.value,
+      max: visualMax.value,
       calculable: true,
       realtime: false,
       orient: 'vertical',
@@ -195,31 +199,25 @@ function onClickHeatmap(params: echarts.ECElementEvent) {
   emit('point-clicked', metadata.pointSlug)
 }
 
+async function resetLegendSelection() {
+  await nextTick() // Wait for vue-echarts to apply the new bounds.
+  heatmapChart.value?.dispatchAction({
+    type: 'selectDataRange',
+    batch: [{ visualMapIndex: 0, selected: [visualMin.value, visualMax.value] }]
+  })
+}
+
 watch(
   () => props.data,
-  async () => {
-    await nextTick() // wait for DOM and chart updates
-
-    const chart = heatmapChart.value
-    if (chart) {
-      if (props.resetVisualMapRangeOnDataChange) {
-        chart.dispatchAction({
-          type: 'selectDataRange',
-          batch: [
-            {
-              visualMapIndex: 0,
-              selected: [
-                props.overrideMinMax?.min ?? props.expectedValueRange?.min ?? 0,
-                props.overrideMinMax?.max ?? props.expectedValueRange?.max ?? 100
-              ]
-            }
-          ]
-        })
-      }
-    }
+  () => {
+    if (props.resetVisualMapRangeOnDataChange) resetLegendSelection()
   },
   { deep: true }
 )
+
+watch([visualMin, visualMax], () => {
+  if (props.resetVisualMapRangeOnBoundsChange) resetLegendSelection()
+})
 </script>
 
 <template>

@@ -2,6 +2,7 @@ import PlanePicker from '@/components/workspace/PlanePicker.vue'
 import ScenarioPicker from '@/components/workspace/ScenarioPicker.vue'
 import TimePicker from '@/components/workspace/TimePicker.vue'
 import TimeSeriesPointPicker from '@/components/workspace/TimeSeriesPointPicker.vue'
+import WorkspacePlots from '@/components/workspace/WorkspacePlots.vue'
 import vuetify from '@/plugins/vuetify'
 import WorkspaceView from '@/views/workspace/WorkspaceView.vue'
 import { PiniaColada } from '@pinia/colada'
@@ -174,6 +175,39 @@ it('restores a difference map and keeps workspace changes in one history entry',
 
   router.back()
   await expect.poll(() => router.currentRoute.value.fullPath).toBe('/')
+})
+
+it('restores scales after a delayed catalog and shares only active overrides in variable order', async () => {
+  let resolveCatalog!: (data: typeof catalogData) => void
+  const catalog = new Promise((resolve) => {
+    resolveCatalog = resolve
+  })
+  const { wrapper, router, expectQuery } = await mountWorkspace({
+    initialUrl:
+      '/workspace/view?plotType=map&variables=T;PET&mapScales=PET:independent;T:custom:18:36',
+    overrides: { '/simulation/variablesAttributes.json': catalog }
+  })
+  const selection = { plotType: 'map', scenarios: 'S0', plane: human.p, time: 'time_12' }
+  await expectQuery(selection)
+  resolveCatalog(catalogData)
+  await expectQuery({
+    ...selection,
+    variables: 'T;PET',
+    mapScales: 'T:custom:18:36;PET:independent'
+  })
+
+  const plots = wrapper.getComponent(WorkspacePlots)
+  const workspace = plots.props('workspace')
+  plots.vm.$emit('update:mapScales', {
+    ...workspace.mapScales,
+    T: { mode: 'custom', min: -2, max: 4 }
+  })
+  workspace.variables = ['T']
+  await expectQuery({ ...selection, variables: 'T', mapScales: 'T:custom:-2:4' })
+  const reopened = await mountWorkspace({ initialUrl: router.currentRoute.value.fullPath })
+  expect(reopened.wrapper.getComponent(WorkspacePlots).props('workspace').mapScales).toEqual({
+    T: { mode: 'custom', min: -2, max: 4 }
+  })
 })
 
 it('restores ordered map selections and ignores invalid fields individually', async () => {

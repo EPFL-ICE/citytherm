@@ -4,6 +4,7 @@ import MatrixHeatmap from '@/components/charts/MatrixHeatmap.vue'
 import WorkspacePlots from '@/components/workspace/WorkspacePlots.vue'
 import DepthProfilePlotCollection from '@/components/workspace/plots/depthProfile/DepthProfilePlotCollection.vue'
 import DifferenceMapPlotCollection from '@/components/workspace/plots/differenceMap/DifferenceMapPlotCollection.vue'
+import MapColorScalePicker from '@/components/workspace/plots/map/MapColorScalePicker.vue'
 import MapPlot from '@/components/workspace/plots/map/MapPlot.vue'
 import MapPlotCollection from '@/components/workspace/plots/map/MapPlotCollection.vue'
 import TimeSeriesPlot from '@/components/workspace/plots/timeSeries/TimeSeriesPlot.vue'
@@ -71,7 +72,13 @@ async function mountPlots(
           variables: ['T', 'PET']
         })
         configure?.(workspace)
-        return () => h(WorkspacePlots, { workspace })
+        return () =>
+          h(WorkspacePlots, {
+            workspace,
+            'onUpdate:mapScales': (scales) => {
+              workspace.mapScales = scales
+            }
+          })
       }
     },
     {
@@ -372,6 +379,50 @@ it('skips requests without a scenario and uses the exported mid-building undergr
   await flushPromises()
   expect(requests).toEqual([path])
   expect(wrapper.getComponent(MatrixHeatmap).props('axisY').valuesOverride?.[2]).toBe(0.025)
+})
+
+it('applies scales per row without reloading and pads only constant results', async () => {
+  const files = {
+    [`${root}/S3_3/T/time_12/${plane}`]: { data: [[10]] },
+    [`${root}/S0/T/time_12/${plane}`]: { data: [[20]] },
+    [`${root}/S3_3/PET/time_12/${plane}`]: { data: [[30, 32]] },
+    [`${root}/S0/PET/time_12/${plane}`]: { data: [[33, 35]] }
+  }
+  const { workspace, wrapper, requests } = await mountPlots(
+    files,
+    (ws) => {
+      ws.plotType = 'map'
+      ws.scenarios = { mode: 'multiple', scenarios: ['S3_3', 'S0'] }
+    },
+    catalogData.variables
+  )
+  const [temperature, pet] = wrapper.findAllComponents(MapColorScalePicker)
+  expect(temperature.props('defaultRange')).toEqual({ min: 10, max: 50 })
+  expect(pet.props('defaultRange')).toEqual({ min: -50, max: 150 })
+  const ranges = () =>
+    wrapper.findAllComponents(MatrixHeatmap).map((chart) => chart.props('overrideMinMax'))
+  const shared = { min: 10, max: 20 }
+  const comfort = { min: 30, max: 35 }
+  expect(ranges()).toEqual([shared, shared, comfort, comfort])
+
+  temperature.vm.$emit('update:modelValue', { mode: 'independent' })
+  await flushPromises()
+  expect(ranges()).toEqual([{ min: 9.9, max: 10.1 }, { min: 19.9, max: 20.1 }, comfort, comfort])
+
+  const custom = { min: 12, max: 18 }
+  temperature.vm.$emit('update:modelValue', { mode: 'custom', ...custom })
+  await flushPromises()
+  expect(ranges()).toEqual([custom, custom, comfort, comfort])
+  pet.vm.$emit('update:modelValue', { mode: 'independent' })
+  await flushPromises()
+  expect(workspace.mapScales).toEqual({
+    T: { mode: 'custom', ...custom },
+    PET: { mode: 'independent' }
+  })
+  temperature.vm.$emit('update:modelValue', { mode: 'common' })
+  await flushPromises()
+  expect(ranges()).toEqual([shared, shared, { min: 30, max: 32 }, { min: 33, max: 35 }])
+  expect(requests.sort()).toEqual(Object.keys(files).sort())
 })
 
 it('updates each variable range as maps load and leave the row', async () => {

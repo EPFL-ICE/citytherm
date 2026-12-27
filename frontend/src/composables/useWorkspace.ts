@@ -10,6 +10,7 @@ import {
   type LocationSelection,
   type TimeSeriesPointSlug
 } from '@/lib/workspace/locations'
+import type { MapScales } from '@/lib/workspace/mapScales'
 import type { PlotType } from '@/lib/workspace/plots'
 import {
   getMainScenario,
@@ -43,6 +44,7 @@ export type CanonicalWorkspaceState = { variables: VariableSlug[] } & (
   | {
       plotType: 'map'
       scenarios: ScenarioSlug[]
+      mapScales?: MapScales
       plane: SimulationPlanePreset
       time: string
     }
@@ -217,6 +219,36 @@ export function useWorkspace() {
     }
   })
 
+  // Map color scales
+
+  const preferredMapScales = ref<MapScales>({})
+
+  const mapScales = computed<MapScales>({
+    get() {
+      const active: MapScales = {}
+      if (plotType.value !== 'map' || !mainScenario.value) return active
+
+      for (const slug of variables.value) {
+        const scale = preferredMapScales.value[slug]
+        if (scale && scale.mode !== 'common') active[slug] = { ...scale }
+      }
+      return active
+    },
+
+    set(next) {
+      if (plotType.value !== 'map' || !mainScenario.value) return
+
+      // Keep preferences for hidden rows. Common is the implicit default.
+      const preferred = { ...preferredMapScales.value }
+      for (const slug of variables.value) {
+        const scale = next[slug]
+        if (!scale || scale.mode === 'common') delete preferred[slug]
+        else preferred[slug] = { ...scale }
+      }
+      preferredMapScales.value = preferred
+    }
+  })
+
   // Canonical state
 
   function variableFields() {
@@ -251,9 +283,17 @@ export function useWorkspace() {
     }
 
     const selectedScenarios = [...selection.scenarios]
-    return plotType.value === 'map'
-      ? { plotType: 'map', scenarios: selectedScenarios, ...mapFields() }
-      : { plotType: 'timeSeries', scenarios: selectedScenarios, ...pointFields() }
+    if (plotType.value === 'map') {
+      const scales = mapScales.value
+      return {
+        plotType: 'map',
+        scenarios: selectedScenarios,
+        ...mapFields(),
+        ...(Object.keys(scales).length ? { mapScales: scales } : {})
+      }
+    }
+
+    return { plotType: 'timeSeries', scenarios: selectedScenarios, ...pointFields() }
   })
 
   function importState(state: Partial<CanonicalWorkspaceState>): void {
@@ -266,10 +306,12 @@ export function useWorkspace() {
       ('reference' in state ? state.reference : undefined) ?? defaultScenario
     preferredPlane.value = ('plane' in state ? state.plane : undefined) ?? defaultPlane
     preferredTime.value = ('time' in state ? state.time : undefined) ?? defaultTime
-    preferredPoint.value = state.plotType === 'timeSeries' ? (state.point ?? null) : null
-    preferredDepthPoint.value = state.plotType === 'depthProfile' ? (state.point ?? null) : null
+    preferredPoint.value = state.plotType === 'timeSeries' ? state.point ?? null : null
+    preferredDepthPoint.value = state.plotType === 'depthProfile' ? state.point ?? null : null
     const defaults = plotType.value === 'depthProfile' ? ['SoilTemp'] : ['T']
     preferredVariables.value = [...(state.variables ?? defaults)]
+    // The catalog may still be loading, so there may be no active rows yet.
+    preferredMapScales.value = state.plotType === 'map' ? { ...state.mapScales } : {}
   }
 
   return reactive({
@@ -297,7 +339,8 @@ export function useWorkspace() {
     variablesError,
     availableVariables,
     enabledVariableSlugs,
-    variables
+    variables,
+    mapScales
   })
 }
 

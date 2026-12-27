@@ -84,7 +84,7 @@ watch(
     </v-sheet>
 
     <section class="main-area">
-      <WorkspacePlots :workspace="workspace" />
+      <WorkspacePlots :workspace="workspace" @update:map-scales="workspace.mapScales = $event" />
     </section>
   </div>
 </template>

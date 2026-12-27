@@ -47,12 +47,16 @@ export const catalogData: VariableCatalogData = {
   variables: {
     T: {
       long_name: 'Air temperature',
+      valid_min: 10,
+      valid_max: 50,
       units: '°C',
       available_at: [0.2, humanHeight],
       category_slug: 'atmospheric'
     },
     PET: {
       long_name: 'PET',
+      valid_min: -50,
+      valid_max: 150,
       units: '°C',
       available_at: [humanHeight],
       category_slug: 'comfort'

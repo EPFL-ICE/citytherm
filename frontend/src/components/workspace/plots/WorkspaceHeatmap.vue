@@ -14,6 +14,7 @@ const props = defineProps<{
   plane: SimulationPlanePreset
   variable: VariableSlug
   customRange?: ExpectedValueRange
+  resetVisualMapRangeOnBoundsChange?: boolean
 }>()
 
 const axes = computed(() => {
@@ -43,6 +44,7 @@ const colormap = computed(() => {
       :override-min-max="range"
       :colormap="colormap"
       reset-visual-map-range-on-data-change
+      :reset-visual-map-range-on-bounds-change="resetVisualMapRangeOnBoundsChange"
     />
   </div>
 </template>

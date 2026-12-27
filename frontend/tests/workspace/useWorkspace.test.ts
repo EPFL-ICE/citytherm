@@ -36,6 +36,31 @@ describe('useWorkspace', () => {
     expect(workspace.variables).toEqual(['T'])
   })
 
+  it('retains hidden scales, replaces active ones and clears old preferences on import', () => {
+    const workspace = useWorkspace()
+    workspace.variables = ['T', 'PET']
+    workspace.mapScales = { PET: { mode: 'independent' } }
+    workspace.variables = ['T']
+    expect(workspace.canonicalState).not.toHaveProperty('mapScales')
+
+    workspace.mapScales = { T: { mode: 'custom', min: 18, max: 36 } }
+    workspace.variables = ['T', 'PET']
+    const scales = { T: { mode: 'custom', min: 18, max: 36 }, PET: { mode: 'independent' } }
+    expect(workspace.mapScales).toEqual(scales)
+
+    workspace.plotType = 'differenceMap'
+    expect(workspace.canonicalState).not.toHaveProperty('mapScales')
+    workspace.plotType = 'map'
+    expect(workspace.mapScales).toEqual(scales)
+
+    workspace.mapScales = { ...workspace.mapScales, T: { mode: 'common' } }
+    expect(workspace.mapScales).toEqual({ PET: { mode: 'independent' } })
+    workspace.variables = ['T']
+    workspace.importState({})
+    workspace.variables = ['T', 'PET']
+    expect(workspace.mapScales).toEqual({})
+  })
+
   describe('importState', () => {
     it('resets all preferences, including those hidden by the current plot', () => {
       const workspace = useWorkspace()
