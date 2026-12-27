@@ -1,6 +1,11 @@
 import type { CanonicalWorkspaceState } from '@/composables/useWorkspace'
 import type { SimulationPlanePreset } from '@/lib/simulation/simulationResultPlanesUtils'
 import type { LocationQuery, LocationQueryRaw } from 'vue-router'
+import {
+  isDefaultDepthSettings,
+  type DepthSettings,
+  type DepthSettingsByVariable
+} from './depthProfile'
 import { parseCustomScale, type MapColorScale, type MapScales } from './mapScales'
 import type { VariableSlug } from './variables'
 
@@ -29,6 +34,30 @@ function decodeMapScales(value: string): MapScales {
   return Object.fromEntries(entries)
 }
 
+function encodeDepthSettings(settings: DepthSettingsByVariable): string {
+  const entries: string[] = []
+  for (const [slug, options] of Object.entries(settings)) {
+    if (!options || isDefaultDepthSettings(options)) continue
+    const depth = options.cutAt2m ? '2m' : 'full'
+    const range = options.inferMinMax ? 'infer' : 'fixed'
+    entries.push(`${slug}:${depth}:${range}`)
+  }
+  return entries.join(';')
+}
+
+function decodeDepthSettings(value: string): DepthSettingsByVariable {
+  const entries: [VariableSlug, DepthSettings][] = []
+  for (const entry of value.split(';')) {
+    const [slug, depth, range, extra] = entry.split(':')
+    if (!slug || extra !== undefined) continue
+    if (depth !== '2m' && depth !== 'full') continue
+    if (range !== 'fixed' && range !== 'infer') continue
+
+    entries.push([slug, { cutAt2m: depth === '2m', inferMinMax: range === 'infer' }])
+  }
+  return Object.fromEntries(entries)
+}
+
 export function fromWorkspaceQuery(query: LocationQuery): Partial<CanonicalWorkspaceState> {
   function scalar(key: string) {
     const value = query[key]
@@ -46,7 +75,14 @@ export function fromWorkspaceQuery(query: LocationQuery): Partial<CanonicalWorks
     return { plotType, scenarios: list('scenarios'), point: scalar('point'), variables }
   }
   if (plotType === 'depthProfile') {
-    return { plotType, scenario: scalar('scenario'), point: scalar('point'), variables }
+    const encoded = scalar('depthSettings')
+    return {
+      plotType,
+      scenario: scalar('scenario'),
+      point: scalar('point'),
+      variables,
+      ...(encoded ? { depthSettings: decodeDepthSettings(encoded) } : {})
+    }
   }
 
   const plane = scalar('plane') as SimulationPlanePreset | undefined
@@ -83,6 +119,10 @@ export function toWorkspaceQuery(state: Partial<CanonicalWorkspaceState>): Locat
   if (state.plotType === 'map' && state.mapScales) {
     const encoded = encodeMapScales(state.mapScales)
     if (encoded) query.mapScales = encoded
+  }
+  if (state.plotType === 'depthProfile' && state.depthSettings) {
+    const encoded = encodeDepthSettings(state.depthSettings)
+    if (encoded) query.depthSettings = encoded
   }
   return query
 }

@@ -1,10 +1,23 @@
 import { Range } from './Range'
 import type { DepthProfileResult } from './results'
+import type { VariableSlug } from './variables'
 
 export interface DepthChartOptions {
   label: string
   cutAt2m: boolean
   inferMinMax: boolean
+}
+
+export type DepthSettings = Pick<DepthChartOptions, 'cutAt2m' | 'inferMinMax'>
+export type DepthSettingsByVariable = Partial<Record<VariableSlug, DepthSettings>>
+
+export const defaultDepthSettings: DepthSettings = { cutAt2m: true, inferMinMax: false }
+
+export function isDefaultDepthSettings(settings: DepthSettings): boolean {
+  return (
+    settings.cutAt2m === defaultDepthSettings.cutAt2m &&
+    settings.inferMinMax === defaultDepthSettings.inferMinMax
+  )
 }
 
 export function toDepthChart(result: DepthProfileResult, options: DepthChartOptions) {

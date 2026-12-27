@@ -63,3 +63,11 @@ in °C. What should happen if the selection also includes wind speed (m/s)?
 Should PET and air temperature share one range while wind speed uses its own,
 should all three maps use separate ranges, or should the same numerical range
 apply across units? In all cases, the colour scales would remain centred on zero.
+
+## 7. Thermal comfort at ground level (§§6.4 and 7, Table 7.1)
+
+Table 7.1 indicates that PET and UTCI are available on above-ground maps but unavailable at 0.2 m time-series points.
+
+The simulation contains PET and UTCI values at ground level (0.2 m) for all 22 scenarios. Currently, both variables are disabled on ground-level maps.
+
+Are these values scientifically meaningful? Should PET and UTCI be available on ground-level maps, at 0.2 m time-series points, both, or neither?

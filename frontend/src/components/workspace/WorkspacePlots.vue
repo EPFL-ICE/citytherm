@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Workspace } from '@/composables/useWorkspace'
+import type { DepthSettingsByVariable } from '@/lib/workspace/depthProfile'
 import type { MapScales } from '@/lib/workspace/mapScales'
 import { getPlotSummary, plotTypes } from '@/lib/workspace/plots'
 import { useScenariosQuery } from '@/queries/workspace/useScenariosQuery'
@@ -10,7 +11,10 @@ import MapPlotCollection from './plots/map/MapPlotCollection.vue'
 import TimeSeriesPlotCollection from './plots/timeSeries/TimeSeriesPlotCollection.vue'
 
 const { workspace } = defineProps<{ workspace: Workspace }>()
-const emit = defineEmits<{ 'update:mapScales': [scales: MapScales] }>()
+const emit = defineEmits<{
+  'update:mapScales': [scales: MapScales]
+  'update:depthSettings': [settings: DepthSettingsByVariable]
+}>()
 
 const { data: scenarioCatalog } = useScenariosQuery()
 
@@ -76,6 +80,8 @@ const plotVariables = computed(() =>
       :scenario="selection.scenario"
       :variables="plotVariables"
       :point="workspace.point"
+      :settings="workspace.depthSettings"
+      @update:settings="emit('update:depthSettings', $event)"
     />
   </div>
 </template>

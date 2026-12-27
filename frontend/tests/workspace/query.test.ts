@@ -41,3 +41,49 @@ it.each([
   const state = fromWorkspaceQuery({ mapScales: `${entry};PET:independent` })
   expect(toWorkspaceQuery(state).mapScales).toBe('PET:independent')
 })
+
+it.each([
+  { cutAt2m: true, inferMinMax: false, encoded: undefined },
+  { cutAt2m: false, inferMinMax: false, encoded: 'SoilTemp:full:fixed' },
+  { cutAt2m: true, inferMinMax: true, encoded: 'SoilTemp:2m:infer' },
+  { cutAt2m: false, inferMinMax: true, encoded: 'SoilTemp:full:infer' }
+])('encodes depth axes as $encoded', ({ cutAt2m, inferMinMax, encoded }) => {
+  const depthSettings = { SoilTemp: { cutAt2m, inferMinMax } }
+  const query = toWorkspaceQuery({ plotType: 'depthProfile', depthSettings })
+  if (encoded === undefined) {
+    expect(query).toEqual({ plotType: 'depthProfile' })
+    expect(fromWorkspaceQuery({ plotType: 'depthProfile' })).not.toHaveProperty('depthSettings')
+  } else {
+    const expected = { plotType: 'depthProfile', depthSettings: encoded }
+    expect(query).toEqual(expected)
+    expect(fromWorkspaceQuery(expected)).toMatchObject({ depthSettings })
+  }
+})
+
+it('keeps valid depth settings in order and skips malformed entries', () => {
+  const state = fromWorkspaceQuery({
+    plotType: 'depthProfile',
+    depthSettings: [
+      'SoilTemp:2m:infer',
+      'A:full',
+      'B:3m:fixed',
+      'C:full:auto',
+      'D:full:infer:',
+      ':full:infer',
+      'SoilMoisture:full:fixed'
+    ].join(';')
+  })
+  expect(toWorkspaceQuery(state).depthSettings).toBe('SoilTemp:2m:infer;SoilMoisture:full:fixed')
+})
+
+it('ignores repeated depth parameters and depth settings on other plot types', () => {
+  const depthSettings = 'SoilTemp:full:infer'
+  const repeated = fromWorkspaceQuery({
+    plotType: 'depthProfile',
+    depthSettings: [depthSettings, depthSettings]
+  })
+  expect(repeated).not.toHaveProperty('depthSettings')
+  for (const plotType of ['map', 'differenceMap', 'timeSeries']) {
+    expect(fromWorkspaceQuery({ plotType, depthSettings })).not.toHaveProperty('depthSettings')
+  }
+})

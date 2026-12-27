@@ -78,6 +78,9 @@ async function mountPlots(
             workspace,
             'onUpdate:mapScales': (scales) => {
               workspace.mapScales = scales
+            },
+            'onUpdate:depthSettings': (settings) => {
+              workspace.depthSettings = settings
             }
           })
       }
@@ -598,4 +601,44 @@ it('lets a standalone map infer its range or accept a custom range without refet
   expect(onDataRange.mock.calls).toEqual([[null], [{ min: 4, max: 7 }]])
   wrapper.unmount()
   expect(onDataRange).toHaveBeenLastCalledWith(null)
+})
+
+it('restores both depth switches and redraws the axes without refetching', async () => {
+  const path = `${root}/S3_3/SoilTemp/depthSeries/underground.json`
+  const result = { depths_m: [0.25, 3], data: [{ t: '2025-07-01 12:00:00', v: [18, 23] }] }
+  const { workspace, wrapper, requests } = await mountPlots({ [path]: result }, (ws) => {
+    ws.importState({
+      plotType: 'depthProfile',
+      scenario: 'S3_3',
+      depthSettings: { SoilTemp: { cutAt2m: false, inferMinMax: true } }
+    })
+  })
+
+  const switches = wrapper.findAllComponents({ name: 'VSwitch' })
+  const infer = switches.find((control) => control.props('label') === 'Infer min/max from data')!
+  const limit = switches.find((control) => control.props('label') === 'Limit depth axis to 2 m')!
+  const chart = wrapper.getComponent(DepthChart)
+  expect(infer.props('modelValue')).toBe(true)
+  expect(limit.props('modelValue')).toBe(false)
+  expect(chart.props('axisX').overrideMinMax).toEqual([18, 23])
+  expect(chart.props('axisY')?.overrideMinMax).toBeUndefined()
+
+  limit.vm.$emit('update:modelValue', true)
+  await flushPromises()
+  expect(workspace.depthSettings).toEqual({ SoilTemp: { cutAt2m: true, inferMinMax: true } })
+  expect(chart.props('axisY')?.overrideMinMax).toEqual([0, 2])
+  expect(chart.props('axisX').overrideMinMax).toEqual([18, 23])
+
+  infer.vm.$emit('update:modelValue', false)
+  await flushPromises()
+  expect(workspace.canonicalState).not.toHaveProperty('depthSettings')
+  expect(chart.props('axisX').overrideMinMax).toBeUndefined()
+  expect(chart.props('axisY')?.overrideMinMax).toEqual([0, 2])
+
+  limit.vm.$emit('update:modelValue', false)
+  await flushPromises()
+  expect(workspace.depthSettings).toEqual({ SoilTemp: { cutAt2m: false, inferMinMax: false } })
+  expect(chart.props('axisX').overrideMinMax).toBeUndefined()
+  expect(chart.props('axisY')?.overrideMinMax).toBeUndefined()
+  expect(requests).toEqual([path])
 })

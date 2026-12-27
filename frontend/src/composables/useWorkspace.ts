@@ -3,6 +3,7 @@ import {
   getSimulationPresetsForScenarioSlug,
   type SimulationPlanePreset
 } from '@/lib/simulation/simulationResultPlanesUtils'
+import { isDefaultDepthSettings, type DepthSettingsByVariable } from '@/lib/workspace/depthProfile'
 import {
   getDepthProfilePoints,
   locationModeByPlotType,
@@ -56,7 +57,12 @@ export type CanonicalWorkspaceState = { variables: VariableSlug[] } & (
       time: string
     }
   | { plotType: 'timeSeries'; scenarios: ScenarioSlug[]; point: TimeSeriesPointSlug }
-  | { plotType: 'depthProfile'; scenario: ScenarioSlug; point: TimeSeriesPointSlug }
+  | {
+      plotType: 'depthProfile'
+      scenario: ScenarioSlug
+      point: TimeSeriesPointSlug
+      depthSettings?: DepthSettingsByVariable
+    }
 )
 
 export function useWorkspace() {
@@ -249,6 +255,36 @@ export function useWorkspace() {
     }
   })
 
+  // Depth profile axes
+
+  const preferredDepthSettings = ref<DepthSettingsByVariable>({})
+
+  const depthSettings = computed<DepthSettingsByVariable>({
+    get() {
+      const active: DepthSettingsByVariable = {}
+      if (plotType.value !== 'depthProfile' || !point.value) return active
+
+      for (const slug of variables.value) {
+        const settings = preferredDepthSettings.value[slug]
+        if (settings && !isDefaultDepthSettings(settings)) active[slug] = { ...settings }
+      }
+      return active
+    },
+
+    set(next) {
+      if (plotType.value !== 'depthProfile' || !point.value) return
+
+      // Only replace settings for visible plots.
+      const preferred = { ...preferredDepthSettings.value }
+      for (const slug of variables.value) {
+        const settings = next[slug]
+        if (!settings || isDefaultDepthSettings(settings)) delete preferred[slug]
+        else preferred[slug] = { ...settings }
+      }
+      preferredDepthSettings.value = preferred
+    }
+  })
+
   // Canonical state
 
   function variableFields() {
@@ -279,7 +315,13 @@ export function useWorkspace() {
     }
 
     if (selection.mode === 'single') {
-      return { plotType: 'depthProfile', scenario: selection.scenario, ...pointFields() }
+      const settings = depthSettings.value
+      return {
+        plotType: 'depthProfile',
+        scenario: selection.scenario,
+        ...pointFields(),
+        ...(Object.keys(settings).length ? { depthSettings: settings } : {})
+      }
     }
 
     const selectedScenarios = [...selection.scenarios]
@@ -306,12 +348,14 @@ export function useWorkspace() {
       ('reference' in state ? state.reference : undefined) ?? defaultScenario
     preferredPlane.value = ('plane' in state ? state.plane : undefined) ?? defaultPlane
     preferredTime.value = ('time' in state ? state.time : undefined) ?? defaultTime
-    preferredPoint.value = state.plotType === 'timeSeries' ? (state.point ?? null) : null
-    preferredDepthPoint.value = state.plotType === 'depthProfile' ? (state.point ?? null) : null
+    preferredPoint.value = state.plotType === 'timeSeries' ? state.point ?? null : null
+    preferredDepthPoint.value = state.plotType === 'depthProfile' ? state.point ?? null : null
     const defaults = plotType.value === 'depthProfile' ? ['SoilTemp'] : ['T']
     preferredVariables.value = [...(state.variables ?? defaults)]
     // The catalog may still be loading, so there may be no active rows yet.
     preferredMapScales.value = state.plotType === 'map' ? { ...state.mapScales } : {}
+    preferredDepthSettings.value =
+      state.plotType === 'depthProfile' ? { ...state.depthSettings } : {}
   }
 
   return reactive({
@@ -340,7 +384,8 @@ export function useWorkspace() {
     availableVariables,
     enabledVariableSlugs,
     variables,
-    mapScales
+    mapScales,
+    depthSettings
   })
 }
 

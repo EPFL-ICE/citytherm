@@ -513,3 +513,31 @@ it('keeps the dependent controls disabled when the last scenario is cleared', as
   expectTimeDisabled(true)
   expect(wrapper.getComponent(TimeSeriesPointPicker).get('input').element.disabled).toBe(true)
 })
+
+it('restores depth settings from a shared link and removes them on reset', async () => {
+  const selection = {
+    plotType: 'depthProfile',
+    scenario: 'S3_3',
+    point: underground.s,
+    variables: 'SoilTemp'
+  }
+  const { wrapper, router, expectQuery } = await mountWorkspace({
+    initialUrl:
+      '/workspace/view?plotType=depthProfile&scenario=S3_3&depthSettings=SoilTemp:2m:infer'
+  })
+  await expectQuery({ ...selection, depthSettings: 'SoilTemp:2m:infer' })
+  const plots = wrapper.getComponent(WorkspacePlots)
+  expect(plots.props('workspace').depthSettings).toEqual({
+    SoilTemp: { cutAt2m: true, inferMinMax: true }
+  })
+
+  const changed = { SoilTemp: { cutAt2m: false, inferMinMax: true } }
+  plots.vm.$emit('update:depthSettings', changed)
+  await expectQuery({ ...selection, depthSettings: 'SoilTemp:full:infer' })
+
+  const reopened = await mountWorkspace({ initialUrl: router.currentRoute.value.fullPath })
+  const restored = reopened.wrapper.getComponent(WorkspacePlots)
+  expect(restored.props('workspace').depthSettings).toEqual(changed)
+  restored.vm.$emit('update:depthSettings', { SoilTemp: { cutAt2m: true, inferMinMax: false } })
+  await reopened.expectQuery(selection)
+})

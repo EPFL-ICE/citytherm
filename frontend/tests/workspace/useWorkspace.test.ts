@@ -61,6 +61,45 @@ describe('useWorkspace', () => {
     expect(workspace.mapScales).toEqual({})
   })
 
+  it('keeps depth settings by variable across selections until the next import', () => {
+    const variables = ['SoilTemp', 'SoilMoisture']
+    catalog.value = new VariableCatalog({
+      categories: { soil: { name: 'Soil', variables } },
+      variables: {
+        SoilTemp: catalogData.variables.SoilTemp,
+        SoilMoisture: { ...catalogData.variables.SoilTemp, long_name: 'Soil moisture', units: '%' }
+      }
+    })
+    const location = { ...underground, d: variables }
+    pointsByScenario.value = { S3_3: [location, leeward], S0: [location] }
+    const workspace = useWorkspace()
+    const selection = { plotType: 'depthProfile', scenario: 'S3_3', variables } as const
+    workspace.importState(selection)
+
+    const temperature = { cutAt2m: false, inferMinMax: true }
+    const moisture = { cutAt2m: true, inferMinMax: true }
+    workspace.depthSettings = { SoilMoisture: moisture, SoilTemp: temperature }
+    expect(Object.keys(workspace.depthSettings)).toEqual(variables)
+
+    workspace.point = leeward.s
+    expect(workspace.depthSettings).toEqual({ SoilTemp: temperature })
+    workspace.depthSettings = { SoilTemp: { cutAt2m: true, inferMinMax: false } }
+    expect(workspace.canonicalState).not.toHaveProperty('depthSettings')
+
+    workspace.scenarios = { mode: 'single', scenario: 'S0' }
+    expect(workspace.depthSettings).toEqual({ SoilMoisture: moisture })
+    workspace.variables = ['SoilTemp']
+    expect(workspace.canonicalState).not.toHaveProperty('depthSettings')
+    workspace.variables = variables
+    workspace.plotType = 'map'
+    expect(workspace.canonicalState).not.toHaveProperty('depthSettings')
+    workspace.plotType = 'depthProfile'
+    expect(workspace.canonicalState).toMatchObject({ depthSettings: { SoilMoisture: moisture } })
+
+    workspace.importState(selection)
+    expect(workspace.depthSettings).toEqual({})
+  })
+
   describe('importState', () => {
     it('resets all preferences, including those hidden by the current plot', () => {
       const workspace = useWorkspace()
@@ -137,7 +176,8 @@ describe('useWorkspace', () => {
       const workspace = useWorkspace()
       workspace.importState({ plotType: 'timeSeries', scenarios: ['S0'], point: deep.s })
       const selection = { plotType: 'depthProfile', scenario: 'S3_3' } as const
-      const state = { ...selection, point: leeward.s, variables: ['SoilTemp'] }
+      const depthSettings = { SoilTemp: { cutAt2m: false, inferMinMax: true } }
+      const state = { ...selection, point: leeward.s, variables: ['SoilTemp'], depthSettings }
       workspace.importState(state)
       expect(workspace.canonicalState).toStrictEqual(selection)
 

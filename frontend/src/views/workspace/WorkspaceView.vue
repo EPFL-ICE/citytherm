@@ -102,6 +102,7 @@ watch(
           class="plots"
           :workspace="workspace"
           @update:map-scales="workspace.mapScales = $event"
+          @update:depth-settings="workspace.depthSettings = $event"
         />
       </v-main>
     </v-layout>
