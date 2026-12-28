@@ -1,6 +1,10 @@
+import type { CanonicalWorkspaceState } from '@/composables/useWorkspace'
 import type { ExpectedValueRange } from '@/lib/simulation/graphAxis'
-import { getPlaneAvailableHeightLevels } from '@/lib/simulation/simulationResultPlanesUtils'
-import type { LocationSelection, TimeSeriesPoint } from './locations'
+import {
+  getPlaneAvailableHeightLevels,
+  type SimulationPlanePreset
+} from '@/lib/simulation/simulationResultPlanesUtils'
+import type { LocationSelection, TimeSeriesPoint, TimeSeriesPointSlug } from './locations'
 
 export type VariableSlug = string
 export type VariableCategorySlug = string
@@ -32,54 +36,123 @@ export interface CatalogCategory extends VariableCategory {
 export interface VariableOption {
   slug: VariableSlug
   label: string
-  disabledReason?: string
+  disabledReason?: Availability
 }
 
 export interface VariableGroupOption {
   slug: VariableCategorySlug
   name: string
-  disabledReason?: string
   variables: VariableOption[]
 }
 
-const atGroundPoints = 'In Time series, choose a 0.2 m canyon point.'
-const swAir = 'Use an above-ground map. In Time series, choose a 1.4 m canyon point.'
-const availabilityDescriptions = new Map<VariableCategorySlug, string>([
+interface Availability {
+  message: string
+  plane?: SimulationPlanePreset
+  point?: (side: 'windward' | 'leeward') => TimeSeriesPointSlug
+}
+
+const atGroundPoints: Availability = {
+  message: 'In Time series, choose a 0.2 m canyon point.',
+  point: (side) => `urban_canyon_${side}_ground`
+}
+const swAir: Availability = {
+  message: 'Use an above-ground map. In Time series, choose a 1.4 m canyon point.',
+  plane: 'horizontal_ground',
+  point: (side) => `urban_canyon_${side}_human_height`
+}
+
+// First compatible preset and point in selector order. Point slugs are shared by all scenarios.
+const availability = new Map<VariableCategorySlug, Availability>([
   [
     'atmospheric',
-    'Use an above-ground map. In Time series, choose an above-ground canyon point or Building canopy.'
+    {
+      message:
+        'Use an above-ground map. In Time series, choose an above-ground canyon point or Building canopy.',
+      plane: 'horizontal_ground',
+      point: atGroundPoints.point
+    }
   ],
   [
     'comfort',
-    'Use a map at Pedestrian height (1.4 m) or a vertical map above ground. In Time series, choose a 1.4 m canyon point.'
+    {
+      message:
+        'Use a map at Pedestrian height (1.4 m) or a vertical map above ground. In Time series, choose a 1.4 m canyon point.',
+      plane: 'horizontal_human_height',
+      point: swAir.point
+    }
   ],
   [
     'sw_radiation',
-    'Use an above-ground map. In Time series, choose a canyon point at 0.2 m or 1.4 m.'
+    {
+      message: 'Use an above-ground map. In Time series, choose a canyon point at 0.2 m or 1.4 m.',
+      plane: 'horizontal_ground',
+      point: atGroundPoints.point
+    }
   ],
   ['lw_radiation', atGroundPoints],
   ['ground_surface', atGroundPoints],
   ['heat_fluxes', atGroundPoints],
-  ['facade', 'In Time series, choose the windward or leeward Building façade.'],
-  ['roof', 'In Time series, choose Building roof.'],
+  [
+    'facade',
+    {
+      message: 'In Time series, choose the windward or leeward Building façade.',
+      point: (side) => `building_facade_${side}`
+    }
+  ],
+  [
+    'roof',
+    {
+      message: 'In Time series, choose Building roof.',
+      point: () => 'building_roof'
+    }
+  ],
   [
     'soil',
-    'Use an underground map or Depth profile. In Time series, choose an underground canyon point.'
+    {
+      message:
+        'Use an underground map or Depth profile. In Time series, choose an underground canyon point.',
+      plane: 'horizontal_underground',
+      point: (side) => `urban_canyon_${side}_underground_deep`
+    }
   ]
 ])
 
-function availabilityDescription(category: VariableCategorySlug): string {
-  return availabilityDescriptions.get(category) ?? 'Unavailable for this plot type and location.'
+const unavailable = { message: 'Unavailable for this plot type and location.' }
+
+type DisabledReason = {
+  message: string
+  easiestFix: Partial<CanonicalWorkspaceState>
 }
 
-function groupDisabledReason(category: VariableCategorySlug, variables: VariableOption[]) {
-  if (variables.some((variable) => variable.disabledReason == null)) return undefined
+export function getDisabledReason(
+  item: VariableGroupOption | VariableOption,
+  state: Partial<CanonicalWorkspaceState>
+): DisabledReason | undefined {
+  const members = 'variables' in item ? item.variables : [item]
+  const destination = 'variables' in item ? availability.get(item.slug) : item.disabledReason
+  if (!destination?.point || !state.variables || !members.length) return
+  if (members.some((v) => !v.disabledReason)) return
 
-  // Mixed groups need the description covering all their locations.
-  const reason = variables[0]?.disabledReason
-  return reason && variables.every((variable) => variable.disabledReason === reason)
-    ? reason
-    : availabilityDescription(category)
+  const variables = [...new Set([...state.variables, ...members.map((v) => v.slug)])]
+  const { message, plane, point } = destination
+
+  if (plane && (state.plotType === 'map' || state.plotType === 'differenceMap')) {
+    return { message, easiestFix: { ...state, plane, variables } }
+  }
+
+  const side = 'point' in state && state.point?.includes('leeward') ? 'leeward' : 'windward'
+
+  let scenarios = 'scenarios' in state ? state.scenarios : undefined
+  if ('scenario' in state && state.scenario) {
+    scenarios = [state.scenario]
+    if ('reference' in state && state.reference) scenarios.push(state.reference)
+  }
+  if (!scenarios?.length) return
+
+  return {
+    message,
+    easiestFix: { plotType: 'timeSeries', scenarios, point: point(side), variables }
+  }
 }
 
 export function getEnabledVariableSlugs(groups: VariableGroupOption[]): Set<VariableSlug> {
@@ -151,14 +224,14 @@ export class VariableCatalog {
     })
   }
 
-  getDisabledReason(
+  getVariableDisabledReason(
     slug: VariableSlug,
     location: LocationSelection | null,
     point: TimeSeriesPoint | null
-  ): string | undefined {
-    if (!location) return 'Select a scenario first.'
+  ): Availability | undefined {
+    if (!location) return { message: 'Select a scenario first.' }
     const variable = this.variables.get(slug)
-    if (!variable) return 'This variable is missing from the catalog.'
+    if (!variable) return { message: 'This variable is missing from the catalog.' }
 
     if (location.mode === 'plane') {
       if (variable.group !== 'surface_level' && variable.group !== 'building_data') {
@@ -166,7 +239,7 @@ export class VariableCatalog {
         if (heights.some((height) => variable.available_at.includes(height))) return undefined
       }
     } else {
-      if (!point) return 'No point selected under Location.'
+      if (!point) return { message: 'No point selected under Location.' }
       const slugs = location.mode === 'depthPoint' ? point.d : point.v
       if (variable.available_at.includes(point.c[2]) && slugs.includes(slug)) return undefined
     }
@@ -175,26 +248,21 @@ export class VariableCatalog {
     if (variable.category_slug === 'sw_radiation') {
       return variable.group === 'surface_level' ? atGroundPoints : swAir
     }
-    return availabilityDescription(variable.category_slug)
+    return availability.get(variable.category_slug) ?? unavailable
   }
 
   getAvailableVariables(
     location: LocationSelection | null,
     point: TimeSeriesPoint | null
   ): VariableGroupOption[] {
-    return this.categories.map((category) => {
-      const variables = category.variables.map((slug) => ({
+    return this.categories.map((category) => ({
+      slug: category.slug,
+      name: category.name,
+      variables: category.variables.map((slug) => ({
         slug,
         label: this.getLabel(slug),
-        disabledReason: this.getDisabledReason(slug, location, point)
+        disabledReason: this.getVariableDisabledReason(slug, location, point)
       }))
-
-      return {
-        slug: category.slug,
-        name: category.name,
-        variables,
-        disabledReason: groupDisabledReason(category.slug, variables)
-      }
-    })
+    }))
   }
 }

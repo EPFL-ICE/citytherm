@@ -415,23 +415,43 @@ it('switches between cached point and plane controls with one request per metada
   )
 })
 
-it('distinguishes ground-level maps from 0.2 m time series when selecting SW variables', async () => {
+function swOverrides() {
   const air = { ...catalogData.variables.T, category_slug: 'sw_radiation', units: 'W/m²' }
   const ground = { ...air, group: 'surface_level', available_at: [0.2] }
-  const { wrapper, router } = await mountWorkspace({
-    initialUrl: '/workspace/view?plotType=map&scenarios=S0&plane=horizontal_ground',
-    overrides: {
-      '/simulation/variablesAttributes.json': {
-        categories: {
-          sw_radiation: { name: 'SW radiation', variables: ['QSWDir', 'QSWDirHor', 'QSWDiffHor'] }
+  return {
+    '/simulation/variablesAttributes.json': {
+      categories: {
+        sw_radiation: {
+          name: 'SW radiation',
+          variables: ['QSWDir', 'QSWDiff', 'QSWDirHor', 'QSWDiffHor']
         },
-        variables: {
-          QSWDir: { ...air, long_name: 'Direct SW radiation' },
-          QSWDirHor: { ...ground, long_name: 'Direct SW radiation, ground' },
-          QSWDiffHor: { ...ground, long_name: 'Diffuse SW radiation, ground' }
-        }
+        atmospheric: catalogData.categories.atmospheric
+      },
+      variables: {
+        T: catalogData.variables.T,
+        QSWDir: { ...air, long_name: 'Direct SW radiation' },
+        QSWDiff: { ...air, long_name: 'Diffuse SW radiation' },
+        QSWDirHor: { ...ground, long_name: 'Direct SW radiation, ground' },
+        QSWDiffHor: { ...ground, long_name: 'Diffuse SW radiation, ground' }
       }
-    }
+    },
+    '/simulation/scenarios/S0/timeSeriesPoints.json': ['windward', 'leeward'].flatMap((side) => [
+      {
+        ...human,
+        s: `urban_canyon_${side}_ground`,
+        c: [118, 100, 0.2],
+        p: 'horizontal_ground',
+        v: ['T', 'QSWDirHor', 'QSWDiffHor']
+      },
+      { ...human, s: `urban_canyon_${side}_human_height`, v: ['T', 'QSWDir', 'QSWDiff'] }
+    ])
+  }
+}
+
+it('selects one ground SW variable from a map without preloading points', async () => {
+  const { wrapper, router, expectQuery, fetchMock } = await mountWorkspace({
+    initialUrl: '/workspace/view?plotType=map&scenarios=S0&plane=horizontal_ground&variables=',
+    overrides: swOverrides()
   })
 
   await wrapper.get('button[aria-label="Toggle SW radiation"]').trigger('click')
@@ -442,11 +462,140 @@ it('distinguishes ground-level maps from 0.2 m time series when selecting SW var
     expect(checkbox.element).toHaveProperty('disabled', true)
     const note = group.get(`[id="${checkbox.attributes('aria-describedby')}"]`)
     expect(note.text()).toBe('In Time series, choose a 0.2 m canyon point.')
+    expect(note.find('button').exists()).toBe(true)
   }
 
   await group.get('input').setValue(true)
-  await expect.poll(() => router.currentRoute.value.query.variables).toBe('QSWDir')
+  await expect.poll(() => router.currentRoute.value.query.variables).toBe('QSWDir;QSWDiff')
   expect(group.get('input[value="QSWDir"]').element).toHaveProperty('checked', true)
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+  await group.get('button[aria-label*="Select Diffuse SW radiation, ground"]').trigger('click')
+  await expectQuery({
+    plotType: 'timeSeries',
+    scenarios: 'S0',
+    point: 'urban_canyon_windward_ground',
+    variables: 'QSWDiffHor'
+  })
+  expect(group.get('input[value="QSWDirHor"]').element).toHaveProperty('checked', false)
+})
+
+it('keeps the canyon side and compatible selections when switching SW measurements', async () => {
+  const { wrapper, expectQuery } = await mountWorkspace({
+    initialUrl:
+      '/workspace/view?plotType=timeSeries&scenarios=S0;S3_3&point=urban_canyon_leeward_ground&variables=T;QSWDiffHor',
+    overrides: swOverrides()
+  })
+  await wrapper.get('button[aria-label="Toggle SW radiation"]').trigger('click')
+  await wrapper.get('button[aria-label*="Select Direct SW radiation"]').trigger('click')
+  await expectQuery({
+    plotType: 'timeSeries',
+    scenarios: 'S0;S3_3',
+    point: 'urban_canyon_leeward_human_height',
+    variables: 'T;QSWDir'
+  })
+  await wrapper.get('button[aria-label*="Select Diffuse SW radiation, ground"]').trigger('click')
+  await expectQuery({
+    plotType: 'timeSeries',
+    scenarios: 'S0;S3_3',
+    point: 'urban_canyon_leeward_ground',
+    variables: 'T;QSWDiffHor'
+  })
+})
+
+it('selects all comfort variables on a multi-scenario map without requesting points', async () => {
+  const { wrapper, router, expectQuery, fetchMock } = await mountWorkspace({
+    initialUrl:
+      '/workspace/view?plotType=map&scenarios=S3_3;S0&plane=horizontal_ground&time=time_7&variables=T',
+    overrides: {
+      '/simulation/variablesAttributes.json': {
+        categories: {
+          ...catalogData.categories,
+          comfort: { name: 'Thermal comfort', variables: ['UTCI', 'PET'] }
+        },
+        variables: {
+          ...catalogData.variables,
+          UTCI: { ...catalogData.variables.PET, long_name: 'UTCI' }
+        }
+      }
+    }
+  })
+  const expected = {
+    plotType: 'map',
+    scenarios: 'S3_3;S0',
+    plane: human.p,
+    time: 'time_7',
+    variables: 'T;UTCI;PET'
+  }
+  await wrapper.get('button[aria-label$="Select Thermal comfort"]').trigger('click')
+  await expectQuery(expected)
+  expect(wrapper.get('input[value="PET"]').element).toHaveProperty('checked', true)
+  expect(wrapper.get('input[value="UTCI"]').element).toHaveProperty('checked', true)
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+  router.back()
+  await expect.poll(() => router.currentRoute.value.path).toBe('/')
+})
+
+it('keeps both Difference map scenarios when selecting Roof surface and reopening the plot', async () => {
+  const overrides = {
+    '/simulation/variablesAttributes.json': {
+      categories: {
+        ...catalogData.categories,
+        roof: { name: 'Roof surface', variables: ['roofTemp'] }
+      },
+      variables: {
+        ...catalogData.variables,
+        roofTemp: {
+          ...catalogData.variables.T,
+          category_slug: 'roof',
+          group: 'building_data',
+          available_at: [16]
+        }
+      }
+    },
+    '/simulation/scenarios/S3_3/timeSeriesPoints.json': [
+      ...points,
+      { s: 'building_roof', n: 'Building roof', c: [0, 0, 16], p: null, v: ['roofTemp'], d: [] }
+    ]
+  }
+  const { wrapper, router, expectQuery, fetchMock } = await mountWorkspace({
+    initialUrl: '/workspace/view?plotType=differenceMap&scenario=S3_3&reference=S0&variables=T',
+    overrides
+  })
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+  await wrapper.get('button[aria-label$="Select Roof surface"]').trigger('click')
+  const expected = {
+    plotType: 'timeSeries',
+    scenarios: 'S3_3;S0',
+    point: 'building_roof',
+    variables: 'roofTemp'
+  }
+  await expectQuery(expected)
+  expect(fetchMock).toHaveBeenCalledTimes(3)
+  const reopened = await mountWorkspace({
+    initialUrl: router.currentRoute.value.fullPath,
+    overrides
+  })
+  await reopened.expectQuery(expected)
+})
+
+it.each(['timeSeries', 'depthProfile'])('keeps the leeward side from %s', async (plotType) => {
+  const source =
+    plotType === 'depthProfile'
+      ? { ...leeward, s: 'urban_canyon_leeward_underground' }
+      : { ...human, s: 'building_facade_leeward', p: null, v: [] }
+  const target = 'urban_canyon_leeward_ground'
+  const { wrapper, expectQuery } = await mountWorkspace({
+    initialUrl: `/workspace/view?plotType=${plotType}&point=${source.s}&variables=`,
+    overrides: {
+      '/simulation/scenarios/S0/timeSeriesPoints.json': [
+        underground,
+        source,
+        { ...human, s: target, c: [100, 118, 0.2], v: ['T'] }
+      ]
+    }
+  })
+  await wrapper.get('button[aria-label$="Select Atmosphere"]').trigger('click')
+  await expectQuery({ plotType: 'timeSeries', scenarios: 'S0', point: target, variables: 'T' })
 })
 
 it('shows one depth profile per XY position and explains collapsed variable groups', async () => {
@@ -507,6 +656,7 @@ it('keeps the dependent controls disabled when the last scenario is cleared', as
     true
   )
   expect(wrapper.text()).toContain('Select a scenario')
+  expect(wrapper.find('.disabled-reason button').exists()).toBe(false)
   expect(wrapper.text()).not.toContain('Use an underground map')
 
   await selectPlot('Time series')

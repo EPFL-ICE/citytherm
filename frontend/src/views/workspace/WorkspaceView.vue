@@ -93,6 +93,8 @@ watch(
             v-model="workspace.variables"
             :available="workspace.availableVariables"
             :error="workspace.variablesError"
+            :state="workspace.canonicalState"
+            @fix="workspace.importState"
           />
         </v-sheet>
       </v-navigation-drawer>

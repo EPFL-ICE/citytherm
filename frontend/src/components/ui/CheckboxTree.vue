@@ -6,6 +6,7 @@ export interface CheckboxTreeChild {
   name: string
   slug: string
   disabledReason?: string
+  onFix?: () => void
 }
 
 export interface CheckboxTreeItem extends CheckboxTreeChild {
@@ -99,7 +100,16 @@ function toggleGroup(item: CheckboxTreeItem, checked: boolean) {
       :id="reasonId"
       class="disabled-reason ml-8 mb-1 text-caption text-medium-emphasis"
     >
-      {{ item.disabledReason }}
+      <button
+        v-if="item.onFix"
+        type="button"
+        class="text-primary text-decoration-underline text-left"
+        :aria-label="`${item.disabledReason} Select ${item.name}`"
+        @click="item.onFix()"
+      >
+        {{ item.disabledReason }}
+      </button>
+      <template v-else>{{ item.disabledReason }}</template>
     </div>
 
     <div v-if="expanded" class="ml-8">
@@ -125,7 +135,16 @@ function toggleGroup(item: CheckboxTreeItem, checked: boolean) {
           :id="childReasonId(item, child)"
           class="disabled-reason ml-8 mb-1 text-caption text-medium-emphasis"
         >
-          {{ child.disabledReason }}
+          <button
+            v-if="child.onFix"
+            type="button"
+            class="text-primary text-decoration-underline text-left"
+            :aria-label="`${child.disabledReason} Select ${child.name}`"
+            @click="child.onFix()"
+          >
+            {{ child.disabledReason }}
+          </button>
+          <template v-else>{{ child.disabledReason }}</template>
         </div>
       </template>
     </div>

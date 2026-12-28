@@ -1,29 +1,41 @@
 <script setup lang="ts">
 import CheckboxTree, { type CheckboxTreeItem } from '@/components/ui/CheckboxTree.vue'
-import type { VariableGroupOption, VariableSlug } from '@/lib/workspace/variables'
+import type { CanonicalWorkspaceState } from '@/composables/useWorkspace'
+import {
+  getDisabledReason,
+  type VariableGroupOption,
+  type VariableOption,
+  type VariableSlug
+} from '@/lib/workspace/variables'
 import { computed } from 'vue'
 
 const props = defineProps<{
   available: VariableGroupOption[] | null
   error: Error | null
+  state: Partial<CanonicalWorkspaceState>
 }>()
 
 const selectedVariables = defineModel<VariableSlug[]>({ required: true })
+const emit = defineEmits<{ fix: [state: Partial<CanonicalWorkspaceState>] }>()
 
-const items = computed<CheckboxTreeItem[] | null>(() => {
-  if (props.available === null) return null
+function treeItem(item: VariableGroupOption | VariableOption) {
+  const reason = getDisabledReason(item, props.state)
+  const first = 'variables' in item ? item.variables[0] : item
+  return {
+    slug: item.slug,
+    name: 'variables' in item ? item.name : item.label,
+    disabledReason: reason?.message ?? first?.disabledReason?.message,
+    onFix: reason ? () => emit('fix', reason.easiestFix) : undefined
+  }
+}
 
-  return props.available.map((category) => ({
-    slug: category.slug,
-    name: category.name,
-    disabledReason: category.disabledReason,
-    children: category.variables.map((variable) => ({
-      slug: variable.slug,
-      name: variable.label,
-      disabledReason: variable.disabledReason
-    }))
-  }))
-})
+const items = computed<CheckboxTreeItem[] | null>(
+  () =>
+    props.available?.map((group) => ({
+      ...treeItem(group),
+      children: group.variables.map(treeItem)
+    })) ?? null
+)
 </script>
 
 <template>

@@ -1,5 +1,9 @@
 import type { LocationSelection, TimeSeriesPoint } from '@/lib/workspace/locations'
-import { getEnabledVariableSlugs, VariableCatalog } from '@/lib/workspace/variables'
+import {
+  getDisabledReason,
+  getEnabledVariableSlugs,
+  VariableCatalog
+} from '@/lib/workspace/variables'
 import { describe, expect, it } from 'vitest'
 
 const catalog = new VariableCatalog({
@@ -137,14 +141,21 @@ describe('VariableCatalog', () => {
 
   it.each(['unknown', 'toString'])('handles unknown slug %s', (slug) => {
     expect(catalog.getLabel(slug)).toBe(slug)
-    expect(catalog.getDisabledReason(slug, ground, null)).toBe(
+    expect(catalog.getVariableDisabledReason(slug, ground, null)?.message).toBe(
       'This variable is missing from the catalog.'
     )
   })
 
   it('keeps every category and gives disabled groups their location notes', () => {
     const groups = catalog.getAvailableVariables(ground, null)
-    expect(groups.map(({ slug, disabledReason }) => [slug, disabledReason])).toEqual([
+    const state = {
+      plotType: 'map' as const,
+      scenarios: ['S0'],
+      plane: 'horizontal_ground' as const,
+      time: 'time_7',
+      variables: ['T']
+    }
+    expect(groups.map((group) => [group.slug, getDisabledReason(group, state)?.message])).toEqual([
       [
         'comfort',
         'Use a map at Pedestrian height (1.4 m) or a vertical map above ground. In Time series, choose a 1.4 m canyon point.'
@@ -159,6 +170,50 @@ describe('VariableCatalog', () => {
       ]
     ])
     expect(groups[1].variables).toEqual([{ slug: 'T', label: 'Air temperature (°C)' }])
+    const soil = groups.find((group) => group.slug === 'soil')!
+    expect(getDisabledReason(soil, state)?.easiestFix).toEqual({
+      ...state,
+      plane: 'horizontal_underground',
+      variables: ['T', 'soil']
+    })
+    const surface = groups.find((group) => group.slug === 'ground_surface')!
+    expect(getDisabledReason(surface, state)?.easiestFix).toEqual({
+      plotType: 'timeSeries',
+      scenarios: ['S0'],
+      point: 'urban_canyon_windward_ground',
+      variables: ['T', 'surface']
+    })
+  })
+
+  it('provides the same-side point and the complete group in the explanation', () => {
+    const slugs = ['SensHeatFlux', 'LatentHeatFlux', 'SoilHeatFlux']
+    const fluxes = new VariableCatalog({
+      categories: { heat_fluxes: { name: 'Surface heat fluxes', variables: slugs } },
+      variables: Object.fromEntries(
+        slugs.map((slug) => [
+          slug,
+          {
+            long_name: slug,
+            units: 'W/m²',
+            available_at: [0.2],
+            group: 'surface_level',
+            category_slug: 'heat_fluxes'
+          }
+        ])
+      )
+    })
+    const leeward = { ...point, s: 'urban_canyon_leeward_human_height' }
+    const [group] = fluxes.getAvailableVariables({ mode: 'point', point: leeward.s }, leeward)
+    const state = {
+      plotType: 'timeSeries' as const,
+      point: leeward.s,
+      scenarios: ['S0'],
+      variables: []
+    }
+    expect(getDisabledReason(group, state)).toEqual({
+      message: 'In Time series, choose a 0.2 m canyon point.',
+      easiestFix: { ...state, point: 'urban_canyon_leeward_ground', variables: slugs }
+    })
   })
 
   it('only explains SW radiation as a group when neither air nor surface is available', () => {
@@ -172,15 +227,17 @@ describe('VariableCatalog', () => {
     })
 
     const [mapGroup] = sw.getAvailableVariables(ground, null)
-    expect(mapGroup.disabledReason).toBeUndefined()
-    expect(mapGroup.variables.map((v) => v.disabledReason)).toEqual([
+    expect(getDisabledReason(mapGroup, { plotType: 'map', variables: [] })).toBeUndefined()
+    expect(mapGroup.variables.map((v) => v.disabledReason?.message)).toEqual([
       undefined,
       'In Time series, choose a 0.2 m canyon point.'
     ])
 
     const [pointGroup] = sw.getAvailableVariables({ mode: 'point', point: point.s }, point)
-    expect(pointGroup.disabledReason).toBeUndefined()
-    expect(pointGroup.variables.map((v) => v.disabledReason)).toEqual([
+    expect(
+      getDisabledReason(pointGroup, { plotType: 'timeSeries', scenarios: ['S0'], variables: [] })
+    ).toBeUndefined()
+    expect(pointGroup.variables.map((v) => v.disabledReason?.message)).toEqual([
       'Use an above-ground map. In Time series, choose a 1.4 m canyon point.',
       undefined
     ])
@@ -189,7 +246,7 @@ describe('VariableCatalog', () => {
       { mode: 'plane', plane: 'horizontal_underground' },
       null
     )
-    expect(soilGroup.disabledReason).toBe(
+    expect(getDisabledReason(soilGroup, { plotType: 'map', variables: [] })?.message).toBe(
       'Use an above-ground map. In Time series, choose a canyon point at 0.2 m or 1.4 m.'
     )
   })
@@ -264,7 +321,9 @@ describe('VariableCatalog', () => {
     expect(enabledSlugs({ mode: 'point', point: facade.s }, facade)).toEqual(
       new Set(['$Fac_WallTempNode1Outside'])
     )
-    expect(catalog.getDisabledReason('T', { mode: 'point', point: facade.s }, facade)).toBe(
+    expect(
+      catalog.getVariableDisabledReason('T', { mode: 'point', point: facade.s }, facade)?.message
+    ).toBe(
       'Use an above-ground map. In Time series, choose an above-ground canyon point or Building canopy.'
     )
   })
@@ -281,7 +340,11 @@ describe('VariableCatalog', () => {
     const location: LocationSelection = { mode: 'depthPoint', point: underground.s }
     expect(enabledSlugs(location, underground)).toEqual(new Set(['soil']))
     expect(
-      catalog.getDisabledReason('soil', { mode: 'point', point: underground.s }, underground)
+      catalog.getVariableDisabledReason(
+        'soil',
+        { mode: 'point', point: underground.s },
+        underground
+      )?.message
     ).toContain('Depth profile')
   })
 
@@ -289,7 +352,11 @@ describe('VariableCatalog', () => {
     const groups = catalog.getAvailableVariables({ mode: 'point', point: point.s }, null)
     expect(getEnabledVariableSlugs(groups).size).toBe(0)
     expect(
-      groups.every((group) => group.disabledReason === 'No point selected under Location.')
+      groups.every((group) =>
+        group.variables.every(
+          (v) => v.disabledReason?.message === 'No point selected under Location.'
+        )
+      )
     ).toBe(true)
   })
 })
